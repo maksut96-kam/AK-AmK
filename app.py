@@ -20,7 +20,7 @@ def get_image_base64(image_path):
 # ============================================================
 # ⛔ БЛОК 1: КОНФИГУРАЦИЯ И СТИЛИ
 # ============================================================
-st.set_page_config(page_title="Julia Assistant", layout="wide")
+st.set_page_config(page_title="Julia Assistant | XAUUSD Edition", layout="wide")
 
 def add_video_background(video_path="space_background.mp4"):
     try:
@@ -30,7 +30,7 @@ def add_video_background(video_path="space_background.mp4"):
         
         video_html = f"""
         <style>
-            @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Montserrat:wght@300;400;600&family=Rajdhani:wght@600;700&family=Space+Grotesk:wght@600;700&display=swap');
+            @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Montserrat:wght@300;400;600;700&family=Rajdhani:wght@600;700&family=Space+Grotesk:wght@600;700&display=swap');
 
             .stApp {{
                 background: transparent !important;
@@ -52,131 +52,73 @@ def add_video_background(video_path="space_background.mp4"):
                 left: 0;
                 width: 100vw;
                 height: 100vh;
-                background: rgba(0, 5, 15, 0.65);
+                background: rgba(0, 5, 15, 0.70);
                 z-index: -1;
                 pointer-events: none;
             }}
             
-            /* CLEAN VIP MINIMAL HEADER */
             .header-box {{
                 background: transparent !important;
                 border: none !important;
                 box-shadow: none !important;
                 padding: 10px 0 0 0 !important;
-                margin-bottom: 200px !important;
+                margin-bottom: 30px !important;
                 text-align: left !important;
             }}
             .main-title {{
                 font-family: 'Space Grotesk', sans-serif !important;
-                font-size: 3.2rem !important;
+                font-size: 2.8rem !important;
                 font-weight: 700 !important;
-                letter-spacing: 4px !important;
+                letter-spacing: 3px !important;
                 color: #ffffff !important;
                 margin: 0 !important;
                 padding: 0 !important;
                 text-transform: uppercase !important;
                 line-height: 1.1 !important;
-                -webkit-text-fill-color: #ffffff !important;
             }}
             .sub-title {{
                 font-family: 'Montserrat', sans-serif !important;
-                font-size: 0.85rem !important;
-                font-weight: 400 !important;
-                letter-spacing: 6px !important;
-                color: #94a3b8 !important;
-                margin-top: 10px !important;
-                opacity: 0.9;
-                text-transform: uppercase !important;
-            }}
-            .video-bg {{
-                position: fixed;
-                top: 0;
-                left: 0;
-                width: 100vw;
-                height: 100vh;
-                object-fit: cover;
-                z-index: -2;
-                pointer-events: none;
-            }}
-            .video-overlay {{
-                position: fixed;
-                top: 0;
-                left: 0;
-                width: 100vw;
-                height: 100vh;
-                background: rgba(0, 5, 15, 0.65);
-                z-index: -1;
-                pointer-events: none;
-            }}
-            
-            /* CLEAN VIP MINIMAL HEADER */
-            .header-box {{
-                background: transparent !important;
-                border: none !important;
-                box-shadow: none !important;
-                padding: 10px 0 0 0 !important;
-                margin-bottom: 200px !important; /* Отступ 200px для обзора черной дыры */
-                text-align: left !important;
-            }}
-            .main-title {{
-                font-size: 3.2rem !important;
-                font-weight: 800 !important;
-                letter-spacing: 2px !important;
-                color: #ffffff !important;
-                margin: 0 !important;
-                padding: 0 !important;
-                text-transform: uppercase !important;
-                line-height: 1.1 !important;
-                -webkit-text-fill-color: #ffffff !important;
-            }}
-            .sub-title {{
-                font-family: 'Montserrat', sans-serif !important;
-                font-size: 0.75rem !important;
-                font-weight: 600 !important;
-                letter-spacing: 6px !important;
-                color: #94a3b8 !important;
+                font-size: 0.82rem !important;
+                font-weight: 500 !important;
+                letter-spacing: 5px !important;
+                color: #38bdf8 !important;
                 margin-top: 8px !important;
                 text-transform: uppercase !important;
             }}
             
-            /* HIDE ANCHOR LINKS */
             .stMarkdown a.header-anchor, a.anchor-link {{
                 display: none !important;
             }}
 
             .custom-metric-box {{
-                background: rgba(15, 23, 42, 0.65) !important;
-                border: 1px solid rgba(255, 255, 255, 0.2) !important;
-                border-radius: 15px !important;
-                padding: 20px !important;
+                background: rgba(15, 23, 42, 0.75) !important;
+                border: 1px solid rgba(255, 255, 255, 0.18) !important;
+                border-radius: 14px !important;
+                padding: 18px !important;
                 color: #ffffff !important;
                 backdrop-filter: blur(8px);
-                box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+                box-shadow: 0 8px 30px 0 rgba(0, 0, 0, 0.4);
             }}
             .widget-title {{
                 color: #38bdf8 !important;
-                font-size: 1.3em !important;
+                font-size: 1.15em !important;
                 font-weight: 800 !important;
-                margin-bottom: 12px !important;
+                margin-bottom: 10px !important;
+                letter-spacing: 1px;
             }}
             p, span, label, div {{
                 color: #f1f5f9;
             }}
-            span[style*="color:#00d4ff"] {{
-                color: #38bdf8 !important;
-                text-shadow: 0 0 10px rgba(56, 189, 248, 0.5);
-            }}
             .stButton > button {{
                 width: 100% !important;
-                background: linear-gradient(135deg, rgba(30, 41, 59, 0.8), rgba(15, 23, 42, 0.9)) !important;
+                background: linear-gradient(135deg, rgba(30, 41, 59, 0.9), rgba(15, 23, 42, 0.95)) !important;
                 color: #38bdf8 !important;
-                border: 1px solid rgba(56, 189, 248, 0.4) !important;
+                border: 1px solid rgba(56, 189, 248, 0.45) !important;
                 border-radius: 10px !important;
                 padding: 12px 20px !important;
-                font-weight: 600 !important;
+                font-weight: 700 !important;
                 backdrop-filter: blur(8px) !important;
                 transition: all 0.3s ease-in-out !important;
-                box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3) !important;
             }}
             .stButton > button:hover {{
                 background: linear-gradient(135deg, rgba(56, 189, 248, 0.25), rgba(30, 41, 59, 0.9)) !important;
@@ -205,8 +147,11 @@ def init_engine():
 
 ts, eph = init_engine()
 
-# --- СЛОВАРИ ---
+# ============================================================
+# 📚 БЛОК СПРАВОЧНИКОВ: НАКШАТРЫ, САМБАНДХА И ЗОЛОТО
+# ============================================================
 ZODIAC_SIGNS = ["Овен", "Телец", "Близнецы", "Рак", "Лев", "Дева", "Весы", "Скорпион", "Стрелец", "Козерог", "Водолей", "Рыбы"]
+
 NAKSHATRAS = [
     "Ашвини", "Бхарани", "Криттика", "Рохини", "Мригашира", "Ардра", 
     "Пунарвасу", "Пушья", "Ашлеша", "Магха", "Пурва-Пхалгуни", "Уттара-Пхалгуни", 
@@ -214,100 +159,99 @@ NAKSHATRAS = [
     "Мула", "Пурва-Ашадха", "Уттара-Ашадха", "Шравана", "Дханишта", 
     "Шатабхиша", "Пурва-Бхадрапада", "Уттара-Бхадрапада", "Ревати"
 ]
+
 NAK_LORDS = ["Кету", "Венера", "Солнце", "Луна", "Марс", "Раху", "Юпитер", "Сатурн", "Меркурий"] * 3
-NAK_TEXT_SYMBOLS = ["Голова лошади / Колесница / Целительство / Энергия", "Йони / Орган рождения / Очищение / Удача", "Лезвие / Пламя / Острие бритвы / Дух", "Повозка / Колесница / Храм / Росток / Жизнь", "Голова оленя / Сосуд с сомой / Поиск / Нектар", "Слеза / Алмаз / Буря / Влага / Хаос", "Лук / Стрелы / Саженец / Возврат / Обновление", "Вымя коровы / Цветок / Круг / Молоко / Питание", "Змея / Объятия / Узел / Скрытое / Интуиция", "Трон / Королевская палата / Предки / Власть", "Ножки кровати / Гамак / Слияние / Отдых", "Задние ножки / Кровать / Солнце / Процветание", "Ладонь / Кулак / Мастерство / Творчество / Сила", "Жемчужина / Сияющий камень / Зеркало / Красота", "Побег растения / Коралл / Ветер / Меч / Баланс", "Арка / Триумфальные ворота / Праздник / Успех", "Посох / Лотос / Круг / Порядок / Защита", "Амулет / Зонтик / Серьга / Защита / Лидер", "Связка корней / Лев / Слон / Глубина / Истина", "Веер / Сито / Корзина / Очищение / Выбор", "Бивень слона / Ножки кровати / Знание / Цель", "Ухо / Три следа / Стрела / Обучение / Слух", "Барабан / Музыка / Небо / Гром / Слава", "Пустой круг / 100 лекарей / Звезды / Магия", "Двуликий человек / Меч / Смерть / Переход", "Близнецы / Змея / Радуга / Поток / Глубина", "Рыба / Барабан / Море / Завершение / Вечность"]
+
+NAK_TEXT_SYMBOLS = [
+    "Голова лошади / Скорость / Целительство", "Йони / Очищение / Удача через кризис", 
+    "Лезвие / Острие бритвы / Очищающее пламя", "Повозка / Росток / Питание / Рост", 
+    "Голова оленя / Поиск / Исследование", "Слеза / Буря / Хаос / Трансформация", 
+    "Лук и стрелы / Возврат / Обновление", "Вымя коровы / Цветок / Питание / Защита", 
+    "Змея / Интуиция / Ловушки / Скрытое", "Трон / Власть / Предки / Престиж", 
+    "Ножки кровати / Слияние / Отдых / Роскошь", "Задние ножки / Солнце / Успех", 
+    "Ладонь / Кулак / Мастерство / Ловкость", "Жемчужина / Сияющий камень / Красота", 
+    "Побег растения / Меч / Баланс / Ветер", "Триумфальные ворота / Целеустремленность", 
+    "Посох / Лотос / Круг / Дружба / Защита", "Амулет / Зонтик / Серьга / Власть", 
+    "Связка корней / Лев / Дно / Глубинная истина", "Веер / Сито / Очищение / Выбор", 
+    "Бивень слона / Победа / Высшая цель", "Ухо / Три следа / Обучение / Слух", 
+    "Барабан / Музыка / Слава / Ритм", "Пустой круг / 100 лекарей / Магия / Скрытое", 
+    "Двуликий человек / Меч / Смерть / Переход", "Близнецы / Змея / Поток / Глубина", 
+    "Рыба / Море / Завершение / Питание"
+]
+
+# СПРАВОЧНИК ДЛЯ XAUUSD ПО 27 НАКШАТРАМ
+NAK_XAU_PROFILE = {
+    "Ашвини": {"type": "⚡ Быстрый импульс", "behavior": "Внезапные агрессивные старты, резкое открытие позиций, пробой первых уровней."},
+    "Бхарани": {"type": "⚠️ Снятие стопов / Давление", "behavior": "Борьба за экстремумы, тяжелые откаты, чистка ликвидности перед направленным ходом."},
+    "Криттика": {"type": "🔥 Очищающий импульс (Солнце)", "behavior": "Сильный тренд на золоте. Пробой ключевых уровней сопротивления/поддержки."},
+    "Рохини": {"type": "📈 Устойчивый бычий набор", "behavior": "Плавный рост, стабильный набор позиций крупными игроками, отсутствие сильной пилы."},
+    "Мригашира": {"type": "↔️ Поисковый боковик", "behavior": "Тестирование границ диапазона, поиск ликвидности, ложные выходы из консолидации."},
+    "Ардра": {"type": "🌪️ Шторм и волатильность (Раху)", "behavior": "Максимальный риск резких сквизов, новостные выбросы, выбивание стоп-ордеров с обеих сторон."},
+    "Пунарвасу": {"type": "🔄 Возврат к балансу", "behavior": "Возврат цены к VWAP / средним значениям, отскок от глубоких уровней поддержки."},
+    "Пушья": {"type": "🛡️ Надежный институциональный тренд", "behavior": "Один из лучших периодов: устойчивое движение, идеальное удержание трендовых линий."},
+    "Ашлеша": {"type": "🐍 Ловушки и манипуляции", "behavior": "Коварные ложные пробои, заманивание толпы в лонги/шорты на хаях и резкий разворот."},
+    "Магха": {"type": "👑 Доминирование крупных объемов", "behavior": "Масштабные импульсы, влияние институционального капитала, удержание позиций."},
+    "Пурва-Пхалгуни": {"type": "🍹 Фиксация прибыли / Откат", "behavior": "Затухание утренней волатильности, фиксация прибыли, коррекционные волны."},
+    "Уттара-Пхалгуни": {"type": "🎯 Структурный тренд (Солнце)", "behavior": "Истинный трендовый день для XAUUSD, работа по правилам технического анализа."},
+    "Хаста": {"type": "🖐️ Внутридневной скальпинг", "behavior": "Высокая скорость реакции рынка, множество локальных движений, отличная реакция на уровни."},
+    "Читра": {"type": "💎 Тест ювелирных уровней", "behavior": "Прецизионная отработка уровней Фибоначчи и ордерблоков, резкие реакции на касание."},
+    "Свати": {"type": "💨 Расширение диапазона", "behavior": "Ветреное, непредсказуемое движение, расширяющийся клин, резкие смены локального направления."},
+    "Вишакха": {"type": "🏹 Целевой пробой", "behavior": "Целенаправленное движение цены к сильному магниту ликвидности до полного исполнения цели."},
+    "Анурадха": {"type": "🤝 Спокойный тренд по тренду", "behavior": "Управляемый рынок, плавный трендовый канал без сюрпризов и панических свечей."},
+    "Джьешта": {"type": "⚠️ Кульминация и манипуляция", "behavior": "Ложный вынос перед крупным разворотом. Опасность входа в продолжение движения."},
+    "Мула": {"type": "⚡ Слоб структуры / Глубинный слив", "behavior": "Агрессивные разворотные импульсы, слом многодневных трендов, панические движения."},
+    "Пурва-Ашадха": {"type": "🌊 Волна ликвидности", "behavior": "Нарастание торговых объемов, сильное направленное волновое движение."},
+    "Уттара-Ашадха": {"type": "🏆 Фиксация победы тренда", "behavior": "Окончательное закрепление выше/ниже ключевого психологического круглого уровня."},
+    "Шравана": {"type": "👂 Реакция на макроданные", "behavior": "Рынок слушает новости (ФРС, инфляция, ставки), отработка заявлений спикеров."},
+    "Дханишта": {"type": "🥁 Ритмичный импульс", "behavior": "Серия уверенных однонаправленных свечей, идеальная работа импульсных стратегий."},
+    "Шатабхиша": {"type": "🌀 Скрытые ордера / Аномалии", "behavior": "Работа айсберг-заявок, неожиданные остановки цены в воздухе, сложный для чтения флэт."},
+    "Пурва-Бхадрапада": {"type": "⚡ Экстремальный взрыв волатильности", "behavior": "Очень резкие, драматические свечи на XAUUSD, сильные двухсторонние выносы."},
+    "Уттара-Бхадрапада": {"type": "🌊 Глубокая ликвидность", "behavior": "Спокойное, мощное глубинное удержание позиций фондами, защита ключевых минимумов."},
+    "Ревати": {"type": "🏁 Экспирация / Завершение цикла", "behavior": "Закрытие позиций перед выходными/новым циклом, медленное затухание в рендж."}
+}
+
+# СПРАВОЧНИК ВЗАИМНЫХ ПОЛОЖЕНИЙ (САМБАНДХА) И ИХ ВЛИЯНИЯ НА РЫНОК
+MUTUAL_RELATIONS_GUIDE = {
+    "1/1": {
+        "title": "Соединение (1/1)",
+        "badge": "⚡ Юддха / Концентрация",
+        "market": "Колоссальная концентрация капитала. Либо резкое сжатие пружины (флэт перед взрывом), либо мощнейший импульсный прорыв дня."
+    },
+    "1/7": {
+        "title": "Оппозиция (1/7)",
+        "badge": "⚔️ Оппозиция / Кульминация",
+        "market": "Максимальное напряжение между покупателями и продавцами. Кульминация тренда, фиксация прибыли на экстремумах, высокий риск V-образного разворота."
+    },
+    "4/10": {
+        "title": "Кендра (4/10)",
+        "badge": "🚀 Кендра (Действие)",
+        "market": "Агрессивная реализация рыночной воли. 10-й дом дает максимальную силу воплощения идей. Пробои уровней истинные, импульсы подтверждаются объемом."
+    },
+    "5/9": {
+        "title": "Трикона (5/9)",
+        "badge": "✨ Трикона (Гармония)",
+        "market": "Органичный институциональный тренд. Рынок движется легко, без надрыва и паники, по тренду. Отличный контекст для удержания позиций."
+    },
+    "3/11": {
+        "title": "Упачая (3/11)",
+        "badge": "📈 Упачая (Рост волатильности)",
+        "market": "Нарастание спекулятивного азарта, рост открытого интереса. Бычий сентимент, ускорение движения цены к локальным целям."
+    },
+    "6/8": {
+        "title": "Шадаштака (6/8)",
+        "badge": "☠️ Шадаштака (Ловушка)",
+        "market": "Критическая конфигурация скрытого конфликта. Внезапные проливы, ложные пробои, срабатывание скрытых стоп-ордеров, слом ожиданий толпы."
+    },
+    "2/12": {
+        "title": "Двирдаша (2/12)",
+        "badge": "🥀 Двирдаша (Истощение)",
+        "market": "Потеря импульса и ликвидности. Тренды затухают в вялый боковик, дивергенции на индикаторах, выход участников в кэш."
+    }
+}
+
 PADA_LORDS_MAP = ["Марс", "Венера", "Меркурий", "Луна", "Солнце", "Меркурий", "Венера", "Марс", "Юпитер", "Сатурн", "Сатурн", "Юпитер"]
 P_ICONS = {'Sun': '☀️ Sun', 'Moon': '🌙 Moon', 'Mars': '🔴 Mars', 'Mercury': '☿️ Merc', 'Jupiter': '🔵 Jup', 'Venus': '♀️ Venus', 'Saturn': '🪐 Sat', 'Rahu': '🐉 Rahu'}
 Z_ICONS = {"Овен": "♈ Овен", "Телец": "♉ Телец", "Близнецы": "♊ Близн", "Рак": "♋ Рак", "Лев": "♌ Лев", "Дева": "♍ Дева", "Весы": "♎ Весы", "Скорпион": "♏ Скорп", "Стрелец": "♐ Стрел", "Козерог": "♑ Козер", "Водолей": "♒ Водол", "Рыбы": "♓ Рыбы"}
-
-st.markdown("""
-<style>
-    /* 1. ПОДКЛЮЧЕНИЕ ШРИФТОВ (Строго на первой строчке!) */
-    @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&family=Unbounded:wght@600;700;800&display=swap');
-
-    /* ГАРАНТИЯ ИЗБАВЛЕНИЯ ОТ БЕЛОЙ ПОЛОСЫ СНИЗУ */
-    html, body, [data-testid="stAppViewContainer"], .stApp {
-        background: transparent !important;
-        color: #f1f5f9 !important;
-        min-height: 100vh !important;
-    }
-
-    div[data-baseweb="input"] > div {
-        background-color: #1e293b !important;
-        border-color: #334155 !important;
-        color: #f1f5f9 !important;
-    }
-    div[data-baseweb="input"] input {
-        color: #f1f5f9 !important;
-        -webkit-text-fill-color: #f1f5f9 !important;
-    }
-    div[data-baseweb="select"] > div {
-        background-color: #1e293b !important;
-        border-color: #334155 !important;
-    }
-    div[data-baseweb="select"] span,
-    div[data-baseweb="select"] div {
-        color: #f1f5f9 !important;
-        -webkit-text-fill-color: #f1f5f9 !important;
-    }
-    div[data-baseweb="popover"],
-    div[data-baseweb="menu"],
-    div[data-baseweb="calendar"],
-    ul[role="listbox"] {
-        background-color: #1e293b !important;
-        border: 1px solid #334155 !important;
-    }
-    div[data-baseweb="calendar"] [role="gridcell"],
-    ul[role="listbox"] li, 
-    div[role="option"] {
-        color: #f1f5f9 !important;
-        -webkit-text-fill-color: #f1f5f9 !important;
-    }
-    div[data-baseweb="calendar"] header,
-    div[data-baseweb="calendar"] [role="columnheader"] {
-        color: #94a3b8 !important;
-        -webkit-text-fill-color: #94a3b8 !important;
-    }
-    div[data-baseweb="calendar"] button {
-        color: #f1f5f9 !important;
-    }
-    ul[role="listbox"] li:hover,
-    div[role="option"]:hover,
-    div[data-baseweb="calendar"] [role="gridcell"]:hover {
-        background-color: #334155 !important;
-    }
-    label {
-        color: #cbd5e1 !important;
-    }
-
-    /* 2. Заголовки блоков (Unbounded с поддержкой кириллицы) */
-    .stMarkdown h3, .stMarkdown h2, h2, h3 {
-        font-family: 'Unbounded', sans-serif !important;
-        font-size: 1.1rem !important;
-        font-weight: 700 !important;
-        letter-spacing: 1.5px !important;
-        text-transform: uppercase !important;
-        color: #f8fafc !important;
-    }
-
-    /* 3. Основной текст и подписи */
-    div, p, span, small {
-        font-family: 'Montserrat', sans-serif !important;
-    }
-
-    /* 4. Повышение контраста мелкого серого текста */
-    div[style*="color"], span[style*="color"], small {
-        color: #cbd5e1 !important;
-    }
-
-    /* 5. Моноширинный шрифт для точных градусов */
-    table td:nth-child(3) {
-        font-family: monospace !important;
-        color: #38bdf8 !important;
-        font-weight: 600 !important;
-    }
-</style>
-""", unsafe_allow_html=True)
 
 # ============================================================
 # ⛔ БЛОК 2: ЯДРО РАСЧЕТОВ
@@ -319,9 +263,7 @@ def get_dynamic_ayanamsa(t):
 def deg_to_dms(decimal_deg):
     d = int(decimal_deg)
     m = int(round((decimal_deg - d) * 60))
-    if m == 60:
-        d += 1
-        m = 0
+    if m == 60: d += 1; m = 0
     return f"{d}° {m:02d}'"
 
 def deg_to_dms_full(decimal_deg):
@@ -333,20 +275,6 @@ def deg_to_dms_full(decimal_deg):
     if m == 60: d += 1; m = 0
     return f"{d}° {m:02d}' {s:02d}\""
 
-def get_full_planet_info_for_ai(planet_name, lon):
-    s_idx = int(lon/30)
-    n_deg = 360/27
-    n_idx = int(lon / n_deg) % 27
-    p_deg = n_deg / 4
-    pada = int((lon % n_deg) / p_deg) + 1
-    deg_in_sign = lon % 30
-    
-    if planet_name == 'Rahu':
-        inv_deg = 30.0 - deg_in_sign
-        return f"{planet_name} в {ZODIAC_SIGNS[s_idx]} (Обратные координаты: {deg_to_dms_full(inv_deg)}, Накшатра: {NAKSHATRAS[n_idx]}, Пада: {pada})"
-    else:
-        return f"{planet_name} в {ZODIAC_SIGNS[s_idx]} ({deg_to_dms_full(deg_in_sign)}, Накшатра: {NAKSHATRAS[n_idx]}, Пада: {pada})"
-
 def check_gandanta(lon):
     deg_in_sign = lon % 30
     sign_idx = int(lon / 30)
@@ -354,88 +282,169 @@ def check_gandanta(lon):
         return True
     return False
 
-def scan_gandanta_range(start_dt, end_dt, step_hours=1):
-    """
-    Сканирование диапазона дат с объединением последовательных часов в интервалы
-    (Начало Ганданты — Конец Ганданты).
-    """
-    swe.set_sid_mode(swe.SIDM_LAHIRI)
+def get_planet_speed_data(t_ut, obj_id, flags):
+    pos, _ = swe.calc_ut(t_ut, obj_id, flags)
+    lon = pos[0]
+    speed = pos[3]
     
-    hourly_records = []
-    curr = start_dt
+    thresholds = {
+        swe.MERCURY: 0.10,
+        swe.VENUS: 0.08,
+        swe.MARS: 0.05,
+        swe.JUPITER: 0.02,
+        swe.SATURN: 0.01
+    }
+    th = thresholds.get(obj_id, 0.03)
     
-    while curr <= end_dt:
-        t_ev = ts.utc(curr.year, curr.month, curr.day, curr.hour, curr.minute)
-        df_planets = get_planet_data(t_ev)
+    if abs(speed) <= th:
+        st_code = "S"
+        st_label = "Стационар"
+        st_badge = "<span style='background:#f59e0b; color:black; padding:1px 5px; border-radius:3px; font-size:0.75em; font-weight:bold;'>⏸️ СТАЦИОНАР</span>"
+    elif speed < 0:
+        st_code = "R"
+        st_label = "Ретро"
+        st_badge = "<span style='background:#ef4444; color:white; padding:1px 5px; border-radius:3px; font-size:0.75em; font-weight:bold;'>🔄 RETRO</span>"
+    else:
+        st_code = "D"
+        st_label = "Директ"
+        st_badge = "<span style='background:#10b981; color:white; padding:1px 5px; border-radius:3px; font-size:0.75em; font-weight:bold;'>▶️ ДИРЕКТ</span>"
         
-        for idx, row in df_planets.iterrows():
-            lon = row['Lon']
-            if check_gandanta(lon):
-                p_name = row['Planet']
-                role = row['Role'] if p_name != 'Rahu' else 'Рычаг спекуляций'
-                s_idx = int(lon / 30)
-                n_deg = 360 / 27
-                n_idx = int(lon / n_deg) % 27
-                pada = int((lon % n_deg) / (n_deg / 4)) + 1
-                
-                hourly_records.append({
-                    "dt": curr + timedelta(hours=3), # Локальное время
-                    "planet": p_name,
-                    "role": role,
-                    "deg_exact": lon % 30,
-                    "sign": ZODIAC_SIGNS[s_idx],
-                    "nakshatra": NAKSHATRAS[n_idx],
-                    "pada": pada
-                })
-        curr += timedelta(hours=step_hours)
-        
-    if not hourly_records:
-        return []
+    return lon, speed, st_code, st_label, st_badge
 
-    # Группировка почасовых записей в непрерывные интервалы (периоды)
-    grouped_events = []
-    # Сортируем по планете и времени
-    hourly_records.sort(key=lambda x: (x['planet'], x['dt']))
+def get_mutual_relation(lon_a, lon_b):
+    sign_a = int(lon_a / 30)
+    sign_b = int(lon_b / 30)
     
-    current_interval = None
+    diff_forward = (sign_b - sign_a) % 12 + 1
+    diff_backward = (sign_a - sign_b) % 12 + 1
     
-    for rec in hourly_records:
-        if current_interval is None:
-            current_interval = {
-                "planet": rec['planet'],
-                "role": rec['role'],
-                "sign": rec['sign'],
-                "nakshatra": rec['nakshatra'],
-                "pada": rec['pada'],
-                "start_dt": rec['dt'],
-                "end_dt": rec['dt'],
-                "start_deg": rec['deg_exact'],
-                "end_deg": rec['deg_exact']
-            }
-        else:
-            # Если та же планета и разница во времени <= step_hours (1 час)
-            if rec['planet'] == current_interval['planet'] and (rec['dt'] - current_interval['end_dt']) <= timedelta(hours=step_hours + 0.5):
-                current_interval['end_dt'] = rec['dt']
-                current_interval['end_deg'] = rec['deg_exact']
-            else:
-                grouped_events.append(current_interval)
-                current_interval = {
-                    "planet": rec['planet'],
-                    "role": rec['role'],
-                    "sign": rec['sign'],
-                    "nakshatra": rec['nakshatra'],
-                    "pada": rec['pada'],
-                    "start_dt": rec['dt'],
-                    "end_dt": rec['dt'],
-                    "start_deg": rec['deg_exact'],
-                    "end_deg": rec['deg_exact']
-                }
-    if current_interval:
-        grouped_events.append(current_interval)
+    pair = tuple(sorted([diff_forward, diff_backward]))
+    
+    if pair == (1, 1):
+        key = "1/1"
+    elif pair == (7, 7):
+        key = "1/7"
+    elif pair in [(4, 10)]:
+        key = "4/10"
+    elif pair in [(5, 9)]:
+        key = "5/9"
+    elif pair in [(3, 11)]:
+        key = "3/11"
+    elif pair in [(6, 8)]:
+        key = "6/8"
+    elif pair in [(2, 12)]:
+        key = "2/12"
+    else:
+        key = "4/10"
         
-    # Сортировка по дате начала
-    grouped_events.sort(key=lambda x: x['start_dt'])
-    return grouped_events
+    data = MUTUAL_RELATIONS_GUIDE.get(key, {
+        "title": f"{diff_forward}/{diff_backward}",
+        "badge": f"Взаимный дом {diff_forward}/{diff_backward}",
+        "market": "Нейтральный силовой баланс между караками."
+    })
+    return {
+        "key": key,
+        "forward": diff_forward,
+        "backward": diff_backward,
+        "title": data["title"],
+        "badge": data["badge"],
+        "market": data["market"]
+    }
+
+def get_next_nakshatra_transition(start_dt, max_hours=36):
+    swe.set_sid_mode(swe.SIDM_LAHIRI)
+    flags = swe.FLG_SIDEREAL | swe.FLG_SWIEPH
+    
+    t0 = ts.utc(start_dt.year, start_dt.month, start_dt.day, start_dt.hour, start_dt.minute)
+    pos0, _ = swe.calc_ut(t0.ut1, swe.MOON, flags)
+    curr_idx = int(pos0[0] / (360 / 27)) % 27
+    
+    for step in range(1, max_hours * 6):
+        t_check = start_dt + timedelta(minutes=step * 10)
+        t_obj = ts.utc(t_check.year, t_check.month, t_check.day, t_check.hour, t_check.minute)
+        pos, _ = swe.calc_ut(t_obj.ut1, swe.MOON, flags)
+        idx = int(pos[0] / (360 / 27)) % 27
+        if idx != curr_idx:
+            # Детализация с точностью до 1 минуты
+            t_base = t_check - timedelta(minutes=10)
+            for m in range(11):
+                t_exact = t_base + timedelta(minutes=m)
+                t_obj_e = ts.utc(t_exact.year, t_exact.month, t_exact.day, t_exact.hour, t_exact.minute)
+                pos_e, _ = swe.calc_ut(t_obj_e.ut1, swe.MOON, flags)
+                if int(pos_e[0] / (360 / 27)) % 27 == idx:
+                    return {
+                        "dt_utc": t_exact,
+                        "dt_local": t_exact + timedelta(hours=3),
+                        "curr_nak": NAKSHATRAS[curr_idx],
+                        "next_nak": NAKSHATRAS[idx],
+                        "next_lord": NAK_LORDS[idx],
+                        "profile": NAK_XAU_PROFILE.get(NAKSHATRAS[idx], {"type": "Смена импульса", "behavior": "Адаптация к новому ритму."})
+                    }
+    return None
+
+def get_planet_data(t):
+    swe.set_sid_mode(swe.SIDM_LAHIRI)
+    flags = swe.FLG_SIDEREAL | swe.FLG_SWIEPH
+    
+    p_map = {
+        'Sun': swe.SUN, 
+        'Moon': swe.MOON, 
+        'Mars': swe.MARS, 
+        'Mercury': swe.MERCURY, 
+        'Jupiter': swe.JUPITER, 
+        'Venus': swe.VENUS, 
+        'Saturn': swe.SATURN
+    }
+    
+    res = []
+    for name, obj_id in p_map.items():
+        lon, spd, st_c, st_lbl, st_badge = get_planet_speed_data(t.ut1, obj_id, flags)
+        res.append({
+            'Planet': name, 
+            'Lon': lon, 
+            'Deg': lon % 30,
+            'Speed': spd,
+            'SpeedCode': st_c,
+            'SpeedLabel': st_lbl,
+            'SpeedBadge': st_badge
+        })
+        
+    df = pd.DataFrame(res).sort_values(by='Deg', ascending=False).reset_index(drop=True)
+    roles = ['AK', 'AmK', 'BK', 'MK', 'PiK', 'GK', 'DK']
+    df['Role'] = (roles + ['-']*5)[:len(df)]
+    df['RahuAbove'] = False
+    
+    pos_rahu, _ = swe.calc_ut(t.ut1, swe.TRUE_NODE, flags)
+    ra_lon = pos_rahu[0]
+    ra_speed = pos_rahu[3]
+    ra_deg_inv = 30.0 - (ra_lon % 30)
+    
+    ak_deg = df.iloc[0]['Deg']
+    amk_deg = df.iloc[1]['Deg']
+    rahu_note = "-"
+    
+    if ra_deg_inv > ak_deg:
+        rahu_note = "⭐ Сверх-АК (Раху выше)"
+        df.at[0, 'RahuAbove'] = True
+        df.at[1, 'RahuAbove'] = True
+    elif ra_deg_inv > amk_deg:
+        rahu_note = "⭐ Сверх-AmK (Раху выше)"
+        df.at[1, 'RahuAbove'] = True
+
+    ra_badge = "<span style='background:#ef4444; color:white; padding:1px 5px; border-radius:3px; font-size:0.75em; font-weight:bold;'>🔄 RETRO (Узел)</span>"
+    ra_row = pd.DataFrame([{
+        'Planet': 'Rahu', 
+        'Lon': ra_lon, 
+        'Deg': ra_lon % 30, 
+        'Speed': ra_speed,
+        'SpeedCode': 'R',
+        'SpeedLabel': 'Ретро (True Node)',
+        'SpeedBadge': ra_badge,
+        'Role': rahu_note, 
+        'RahuAbove': False
+    }])
+    
+    return pd.concat([df, ra_row], ignore_index=True)
 
 def format_cell(row):
     lon = row.get('Lon', 0)
@@ -458,6 +467,8 @@ def format_cell(row):
     if row.get('RahuAbove', False):
         role_mark += " <span style='background:#dc2626; color:white; padding:2px 6px; border-radius:4px; font-size:0.75em; font-weight:bold; white-space:nowrap;'>⚠️ Раху выше</span>"
 
+    speed_badge = row.get('SpeedBadge', '')
+
     extra_str = ""
     if row.get('Planet') == 'Rahu':
         inv_deg = 30.0 - deg_in_sign
@@ -473,52 +484,7 @@ def format_cell(row):
     else:
         deg_str = deg_to_dms(deg_in_sign)
 
-    return f"""<div style='font-size:1.25em; line-height:1.4; {bg_style}'><b>{P_ICONS.get(row['Planet'], row['Planet'])}</b> | {Z_ICONS[ZODIAC_SIGNS[s_idx]]} {deg_str}{role_mark}{gandanta_mark}{extra_str}<br><span style='color:#00d4ff; font-weight:800; font-size:1.05em;'>{NAKSHATRAS[n_idx]}</span> ({NAK_LORDS[n_idx]})<br><span style='font-size:0.85em; color:#64748b;'>{NAK_TEXT_SYMBOLS[n_idx]}</span><br><span style='color:#475569; font-size:0.85em; font-weight:600;'>Пада {pada} | Упр: {PADA_LORDS_MAP[nav_idx]}</span></div>"""
-
-def get_planet_data(t):
-    swe.set_sid_mode(swe.SIDM_LAHIRI)
-    flags = swe.FLG_SIDEREAL | swe.FLG_SWIEPH
-    
-    p_map = {
-        'Sun': swe.SUN, 
-        'Moon': swe.MOON, 
-        'Mars': swe.MARS, 
-        'Mercury': swe.MERCURY, 
-        'Jupiter': swe.JUPITER, 
-        'Venus': swe.VENUS, 
-        'Saturn': swe.SATURN
-    }
-    
-    res = []
-    for name, obj_id in p_map.items():
-        pos, _ = swe.calc_ut(t.ut1, obj_id, flags)
-        lon = pos[0]
-        res.append({'Planet': name, 'Lon': lon, 'Deg': lon % 30})
-        
-    df = pd.DataFrame(res).sort_values(by='Deg', ascending=False).reset_index(drop=True)
-    roles = ['AK', 'AmK', 'BK', 'MK', 'PiK', 'GK', 'DK']
-    df['Role'] = (roles + ['-']*5)[:len(df)]
-    df['RahuAbove'] = False
-    
-    pos_rahu, _ = swe.calc_ut(t.ut1, swe.TRUE_NODE, flags)
-    ra_lon = pos_rahu[0]
-    ra_deg_inv = 30.0 - (ra_lon % 30)
-    
-    ak_deg = df.iloc[0]['Deg']
-    amk_deg = df.iloc[1]['Deg']
-    rahu_note = "-"
-    
-    if ra_deg_inv > ak_deg:
-        rahu_note = "⭐ Сверх-АК (Раху выше)"
-        df.at[0, 'RahuAbove'] = True
-        df.at[1, 'RahuAbove'] = True
-    elif ra_deg_inv > amk_deg:
-        rahu_note = "⭐ Сверх-AmK (Раху выше)"
-        df.at[1, 'RahuAbove'] = True
-
-    ra_row = pd.DataFrame([{'Planet': 'Rahu', 'Lon': ra_lon, 'Deg': ra_lon % 30, 'Role': rahu_note, 'RahuAbove': False}])
-    
-    return pd.concat([df, ra_row], ignore_index=True)
+    return f"""<div style='font-size:1.15em; line-height:1.35; {bg_style}'><b>{P_ICONS.get(row['Planet'], row['Planet'])}</b> {speed_badge} | {Z_ICONS[ZODIAC_SIGNS[s_idx]]} {deg_str}{role_mark}{gandanta_mark}{extra_str}<br><span style='color:#38bdf8; font-weight:700; font-size:1.02em;'>{NAKSHATRAS[n_idx]}</span> ({NAK_LORDS[n_idx]})<br><span style='font-size:0.82em; color:#94a3b8;'>{NAK_TEXT_SYMBOLS[n_idx]}</span><br><span style='color:#64748b; font-size:0.82em; font-weight:600;'>Пада {pada} | Упр: {PADA_LORDS_MAP[nav_idx]}</span></div>"""
 
 def get_lunar_full_data(t_now):
     earth = eph['earth']
@@ -539,48 +505,17 @@ def get_lunar_full_data(t_now):
         return curr
     f_dt = find_nearest(180); n_dt = find_nearest(0); now_diff = get_diff(t_now); ayan = get_dynamic_ayanamsa(t_now)
     m_lon = (earth.at(t_now).observe(eph['moon']).ecliptic_latlon()[1].degrees - ayan) % 360
-    return {"tithi": math.ceil(now_diff / 12) or 1, "phase_icon": ["🌑","🌒","🌓","🌔","🌕","🌖","🌗","🌘"][int(((now_diff + 22.5) % 360) / 45)], "illum": (1 - math.cos(math.radians(now_diff))) / 2 * 100, "sign": ZODIAC_SIGNS[int(m_lon/30)], "nak": NAKSHATRAS[int(m_lon/(360/27))%27], "full_dt": f_dt + timedelta(hours=3), "new_dt": n_dt + timedelta(hours=3)}
-
-def calculate_gandanta_for_date(target_dt):
-    """
-    Расчет положений планет-карак, Солнца, Луны и Раху с детальной проверкой Ганданты.
-    """
-    swe.set_sid_mode(swe.SIDM_LAHIRI)
-    flags = swe.FLG_SIDEREAL | swe.FLG_SWIEPH
-    
-    t_ev = ts.utc(target_dt.year, target_dt.month, target_dt.day, target_dt.hour, target_dt.minute)
-    df_planets = get_planet_data(t_ev)
-    
-    # Сбор и размещение всех требуемых объектов
-    objects_to_check = []
-    
-    # 1. Добавляем Караки (AK, AmK, BK, MK, PiK, GK, DK)
-    for idx, row in df_planets.iterrows():
-        p_name = row['Planet']
-        role = row['Role']
-        lon = row['Lon']
-        
-        # Получаем данные о знаке и паде
-        s_idx = int(lon / 30)
-        n_deg = 360 / 27
-        n_idx = int(lon / n_deg) % 27
-        p_deg = n_deg / 4
-        pada = int((lon % n_deg) / p_deg) + 1
-        
-        is_g = check_gandanta(lon)
-        
-        objects_to_check.append({
-            "planet": p_name,
-            "role": role if p_name != 'Rahu' else 'Рычаг спекуляций',
-            "lon": lon,
-            "deg_in_sign": lon % 30,
-            "sign": ZODIAC_SIGNS[s_idx],
-            "nakshatra": NAKSHATRAS[n_idx],
-            "pada": pada,
-            "is_gandanta": is_g
-        })
-        
-    return objects_to_check
+    nak_name = NAKSHATRAS[int(m_lon/(360/27))%27]
+    return {
+        "tithi": math.ceil(now_diff / 12) or 1, 
+        "phase_icon": ["🌑","🌒","🌓","🌔","🌕","🌖","🌗","🌘"][int(((now_diff + 22.5) % 360) / 45)], 
+        "illum": (1 - math.cos(math.radians(now_diff))) / 2 * 100, 
+        "sign": ZODIAC_SIGNS[int(m_lon/30)], 
+        "nak": nak_name,
+        "nak_profile": NAK_XAU_PROFILE.get(nak_name, {"type": "Сбалансированное движение", "behavior": "Работа по тренду."}),
+        "full_dt": f_dt + timedelta(hours=3), 
+        "new_dt": n_dt + timedelta(hours=3)
+    }
 
 def find_rotations(start_dt):
     events = []
@@ -601,164 +536,271 @@ def find_rotations(start_dt):
             
     return events
 
+def scan_nakshatras_in_range(start_utc, end_utc):
+    swe.set_sid_mode(swe.SIDM_LAHIRI)
+    flags = swe.FLG_SIDEREAL | swe.FLG_SWIEPH
+    
+    timeline = []
+    curr = start_utc
+    t0 = ts.utc(curr.year, curr.month, curr.day, curr.hour, curr.minute)
+    pos0, _ = swe.calc_ut(t0.ut1, swe.MOON, flags)
+    last_idx = int(pos0[0] / (360 / 27)) % 27
+    
+    timeline.append({
+        "dt": curr + timedelta(hours=3),
+        "nakshatra": NAKSHATRAS[last_idx],
+        "lord": NAK_LORDS[last_idx],
+        "profile": NAK_XAU_PROFILE.get(NAKSHATRAS[last_idx], {"type": "-", "behavior": "-"})
+    })
+    
+    step_min = 15
+    while curr < end_utc:
+        curr += timedelta(minutes=step_min)
+        t_c = ts.utc(curr.year, curr.month, curr.day, curr.hour, curr.minute)
+        pos, _ = swe.calc_ut(t_c.ut1, swe.MOON, flags)
+        idx = int(pos[0] / (360 / 27)) % 27
+        if idx != last_idx:
+            # Уточнение момента ингрессии
+            t_back = curr - timedelta(minutes=step_min)
+            for m in range(step_min + 1):
+                t_exact = t_back + timedelta(minutes=m)
+                t_fine = ts.utc(t_exact.year, t_exact.month, t_exact.day, t_exact.hour, t_exact.minute)
+                pos_f, _ = swe.calc_ut(t_fine.ut1, swe.MOON, flags)
+                if int(pos_f[0] / (360 / 27)) % 27 == idx:
+                    timeline.append({
+                        "dt": t_exact + timedelta(hours=3),
+                        "nakshatra": NAKSHATRAS[idx],
+                        "lord": NAK_LORDS[idx],
+                        "profile": NAK_XAU_PROFILE.get(NAKSHATRAS[idx], {"type": "-", "behavior": "-"})
+                    })
+                    break
+            last_idx = idx
+    return timeline
+
+def scan_gandanta_range(start_dt, end_dt, step_hours=1):
+    swe.set_sid_mode(swe.SIDM_LAHIRI)
+    hourly_records = []
+    curr = start_dt
+    
+    while curr <= end_dt:
+        t_ev = ts.utc(curr.year, curr.month, curr.day, curr.hour, curr.minute)
+        df_planets = get_planet_data(t_ev)
+        
+        for idx, row in df_planets.iterrows():
+            lon = row['Lon']
+            if check_gandanta(lon):
+                p_name = row['Planet']
+                role = row['Role'] if p_name != 'Rahu' else 'Рычаг спекуляций'
+                s_idx = int(lon / 30)
+                n_deg = 360 / 27
+                n_idx = int(lon / n_deg) % 27
+                pada = int((lon % n_deg) / (n_deg / 4)) + 1
+                
+                hourly_records.append({
+                    "dt": curr + timedelta(hours=3),
+                    "planet": p_name,
+                    "role": role,
+                    "deg_exact": lon % 30,
+                    "sign": ZODIAC_SIGNS[s_idx],
+                    "nakshatra": NAKSHATRAS[n_idx],
+                    "pada": pada
+                })
+        curr += timedelta(hours=step_hours)
+        
+    if not hourly_records:
+        return []
+
+    grouped_events = []
+    hourly_records.sort(key=lambda x: (x['planet'], x['dt']))
+    current_interval = None
+    
+    for rec in hourly_records:
+        if current_interval is None:
+            current_interval = {
+                "planet": rec['planet'],
+                "role": rec['role'],
+                "sign": rec['sign'],
+                "nakshatra": rec['nakshatra'],
+                "pada": rec['pada'],
+                "start_dt": rec['dt'],
+                "end_dt": rec['dt'],
+                "start_deg": rec['deg_exact'],
+                "end_deg": rec['deg_exact']
+            }
+        else:
+            if rec['planet'] == current_interval['planet'] and (rec['dt'] - current_interval['end_dt']) <= timedelta(hours=step_hours + 0.5):
+                current_interval['end_dt'] = rec['dt']
+                current_interval['end_deg'] = rec['deg_exact']
+            else:
+                grouped_events.append(current_interval)
+                current_interval = {
+                    "planet": rec['planet'],
+                    "role": rec['role'],
+                    "sign": rec['sign'],
+                    "nakshatra": rec['nakshatra'],
+                    "pada": rec['pada'],
+                    "start_dt": rec['dt'],
+                    "end_dt": rec['dt'],
+                    "start_deg": rec['deg_exact'],
+                    "end_deg": rec['deg_exact']
+                }
+    if current_interval:
+        grouped_events.append(current_interval)
+        
+    grouped_events.sort(key=lambda x: x['start_dt'])
+    return grouped_events
+
 # ============================================================
-# ⛔ БЛОК 3: ИНТЕРФЕЙС
+# ⛔ БЛОК 3: ИНТЕРФЕЙС И ВСПЛЫВАЮЩИЕ ОТЧЕТЫ
 # ============================================================
 st.markdown("""
 <div class="header-box">
     <div class="main-title">JULIA ASSISTANT</div>
-    <div class="sub-title">ASTRO COORDINATION CENTER</div>
+    <div class="sub-title">XAUUSD QUANTUM ASTRO-CENTER</div>
 </div>
 """, unsafe_allow_html=True)
 
-t1, t2, t3 = st.tabs(["📊 ПРЯМОЙ ЭФИР", "📅 ПЛАНИРОВЩИК", "⚡ ГАНДАНТЫ"])
+t1, t2, t3 = st.tabs(["📊 ПРЯМОЙ ЭФИР (XAUUSD)", "📅 ПЛАНИРОВЩИК И СИНТЕЗ", "⚡ ГАНДАНТЫ"])
 
 with t1:
     now_u = datetime.utcnow(); t_n = ts.utc(now_u.year, now_u.month, now_u.day, now_u.hour, now_u.minute)
     df_n = get_planet_data(t_n); l = get_lunar_full_data(t_n)
+    next_nak = get_next_nakshatra_transition(now_u)
     
-    st.subheader("🌙 Лунный Алтарь")
-    st.markdown(f"""<div class="moon-altar"><div style="display: flex; justify-content: space-between; align-items: center;"><div><div style="font-size: 5em; line-height:1;">{l['phase_icon']}</div><div style="font-size: 2.5em; font-weight: bold;">{l['tithi']} лунные сутки</div></div><div style="text-align: right;"><div style="font-size: 2.2em; font-weight: bold;">{l['sign']}</div><div style="color: #00d4ff; font-size:1.6em; font-weight:bold;">{l['nak']}</div></div></div><div style="margin: 25px 0 5px 0;"><small style="color:#778da9; text-transform: uppercase; font-size:1.1em;">Освещенность: {int(l['illum'])}%</small><div style="background: rgba(255,255,255,0.1); height: 18px; border-radius: 9px; margin-top:10px;"><div style="background: linear-gradient(to right, #00d4ff, #e0e1dd); width: {l['illum']}%; height: 18px; border-radius: 9px; box-shadow: 0 0 20px #00d4ff;"></div></div></div><div style="display: flex; justify-content: space-between; font-size: 1.25em; margin-top: 30px; border-top: 1px solid rgba(255,255,255,0.1); padding-top:20px;"><div>🌕 <b>Полнолуние:</b><br>{l['full_dt'].strftime('%d.%m %H:%M')}</div><div style="text-align: right;">🌑 <b>Новолуние:</b><br>{l['new_dt'].strftime('%d.%m %H:%M')}</div></div></div>""", unsafe_allow_html=True)
+    st.subheader("🌙 Лунный Алтарь (Золотой сентимент)")
+    
+    # Расчет обратного отсчета до смены накшатры
+    nak_change_str = "Расчет ингрессии..."
+    if next_nak:
+        rem_min = int((next_nak['dt_local'] - (now_u + timedelta(hours=3))).total_seconds() / 60)
+        hours_rem = rem_min // 60
+        mins_rem = rem_min % 60
+        nak_change_str = f"<b>{next_nak['dt_local'].strftime('%d.%m %H:%M')} МСК</b> (через {hours_rem} ч {mins_rem} мин) ➔ <b style='color:#38bdf8;'>{next_nak['next_nak']}</b> (Упр: {next_nak['next_lord']})"
 
+    altar_html = f"""
+    <div class="custom-metric-box" style="margin-bottom:20px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;">
+            <div>
+                <div style="font-size: 3.8em; line-height:1;">{l['phase_icon']}</div>
+                <div style="font-size: 2em; font-weight: bold; margin-top:5px;">{l['tithi']} лунные сутки</div>
+                <div style="color: #94a3b8; font-size:0.95em;">Освещенность: <b style="color:#ffffff;">{int(l['illum'])}%</b></div>
+            </div>
+            <div style="text-align: right;">
+                <div style="font-size: 1.8em; font-weight: bold;">{l['sign']}</div>
+                <div style="color: #38bdf8; font-size:1.6em; font-weight:bold;">{l['nak']}</div>
+                <div style="color: #f59e0b; font-weight:600; font-size:0.95em; margin-top:4px;">{l['nak_profile']['type']}</div>
+            </div>
+        </div>
+        
+        <div style="margin-top:15px; padding:12px; background:rgba(56, 189, 248, 0.08); border-left:4px solid #38bdf8; border-radius:6px;">
+            <div style="font-size:0.9em; color:#cbd5e1;"><b>Поведение XAUUSD:</b> {l['nak_profile']['behavior']}</div>
+        </div>
+
+        <div style="margin-top:15px; padding:12px; background:rgba(15, 23, 42, 0.9); border:1px solid rgba(255, 255, 255, 0.1); border-radius:8px;">
+            <div style="font-size:0.85em; color:#94a3b8; text-transform:uppercase; letter-spacing:1px;">⏳ Следующая ингрессия накшатры:</div>
+            <div style="font-size:1.05em; color:#f1f5f9; margin-top:4px;">{nak_change_str}</div>
+            <div style="font-size:0.85em; color:#94a3b8; margin-top:2px;">Характер следующей накшатры: <span style="color:#f59e0b;">{next_nak['profile']['type'] if next_nak else '-'}</span> — {next_nak['profile']['behavior'] if next_nak else '-'}</div>
+        </div>
+
+        <div style="display: flex; justify-content: space-between; font-size: 1.1em; margin-top: 20px; border-top: 1px solid rgba(255,255,255,0.1); padding-top:15px;">
+            <div>🌕 <b>Полнолуние:</b> {l['full_dt'].strftime('%d.%m %H:%M')}</div>
+            <div style="text-align: right;">🌑 <b>Новолуние:</b> {l['new_dt'].strftime('%d.%m %H:%M')}</div>
+        </div>
+    </div>
+    """
+    st.markdown(altar_html, unsafe_allow_html=True)
+
+    # Взаимное положение АК и AmK прямо сейчас
+    ak_now = df_n.iloc[0]
+    amk_now = df_n.iloc[1]
+    rel_now = get_mutual_relation(ak_now['Lon'], amk_now['Lon'])
+
+    st.markdown(f"""
+    <div class="custom-metric-box" style="border-left:5px solid #8b5cf6; margin-bottom:20px;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+            <div class="widget-title" style="margin:0;">📐 ВЗАИМНАЯ САМБАНДХА (АК ↔ AmK): {rel_now['badge']}</div>
+            <div style="color:#8b5cf6; font-weight:bold; font-size:1.1em;">{rel_now['title']}</div>
+        </div>
+        <div style="font-size:0.95em; color:#cbd5e1; margin-top:8px;"><b>Влияние на Золото (XAUUSD):</b> {rel_now['market']}</div>
+    </div>
+    """, unsafe_allow_html=True)
+
+    # Блок Gemini AI анализа
+    GOOGLE_API_KEY = st.secrets.get("GOOGLE_API_KEY", "")
     rots_for_ai = find_rotations(now_u)
     ai_period_str = "Текущий момент"
     if len(rots_for_ai) >= 2:
         ai_period_str = f"С ротации {rots_for_ai[0]['dt'].strftime('%d.%m %H:%M')} по {rots_for_ai[1]['dt'].strftime('%d.%m %H:%M')}"
 
-    st.markdown("<br>", unsafe_allow_html=True)
-    
-    GOOGLE_API_KEY = st.secrets.get("GOOGLE_API_KEY", "")
-    
-    if st.button("🤖 Астро-аналитическая дирекция (Forex & XAUUSD)", use_container_width=True):
+    if st.button("🤖 Сгенерировать глубокий XAUUSD-прогноз", use_container_width=True):
         if not GOOGLE_API_KEY:
-            st.error("⚠️ Ошибка: На сервере не настроен GOOGLE_API_KEY в разделе Secrets!")
+            st.error("⚠️ На сервере не настроен GOOGLE_API_KEY в secrets!")
         else:
-            with st.spinner("Анализирую нейро-астрологические связи..."):
+            with st.spinner("Анализирую динамику Золота через квантово-астрологическую матрицу..."):
                 try:
                     genai.configure(api_key=GOOGLE_API_KEY)
                     model = genai.GenerativeModel('gemini-2.5-flash')
                     
-                    ak_row = df_n.iloc[0]
-                    amk_row = df_n.iloc[1]
                     sun_row = df_n[df_n['Planet'] == 'Sun'].iloc[0]
                     moon_row = df_n[df_n['Planet'] == 'Moon'].iloc[0]
                     rahu_row = df_n[df_n['Planet'] == 'Rahu'].iloc[0]
+                    sat_row = df_n[df_n['Planet'] == 'Saturn'].iloc[0]
                     
-                    ak_info = get_full_planet_info_for_ai(ak_row['Planet'], ak_row['Lon'])
-                    amk_info = get_full_planet_info_for_ai(amk_row['Planet'], amk_row['Lon'])
-                    sun_info = get_full_planet_info_for_ai('Sun', sun_row['Lon'])
-                    moon_info = get_full_planet_info_for_ai('Moon', moon_row['Lon'])
-                    rahu_info = get_full_planet_info_for_ai('Rahu', rahu_row['Lon'])
-                    
-                    angle_ak_amk = abs(ak_row['Lon'] - amk_row['Lon'])
-                    if angle_ak_amk > 180: angle_ak_amk = 360 - angle_ak_amk
+                    ak_info = f"{ak_now['Planet']} ({ak_now['SpeedLabel']}) в {ZODIAC_SIGNS[int(ak_now['Lon']/30)]} {deg_to_dms(ak_now['Deg'])}, накшатра {NAKSHATRAS[int(ak_now['Lon']/(360/27))%27]}"
+                    amk_info = f"{amk_now['Planet']} ({amk_now['SpeedLabel']}) в {ZODIAC_SIGNS[int(amk_now['Lon']/30)]} {deg_to_dms(amk_now['Deg'])}, накшатра {NAKSHATRAS[int(amk_now['Lon']/(360/27))%27]}"
+                    sun_info = f"Солнце ({sun_row['SpeedLabel']}) в {ZODIAC_SIGNS[int(sun_row['Lon']/30)]} {deg_to_dms(sun_row['Deg'])}, накшатра {NAKSHATRAS[int(sun_row['Lon']/(360/27))%27]}"
+                    moon_info = f"Луна в {ZODIAC_SIGNS[int(moon_row['Lon']/30)]} {deg_to_dms(moon_row['Deg'])}, накшатра {l['nak']} ({l['nak_profile']['type']})"
                     
                     prompt = f"""
-Ты — строгий аналитик, эксперт Джйотиш, профессиональный трейдер, финансовый астролог и квантовый специалист. 
-Твоя задача — составить максимально сухой, лаконичный и точный диагностический отчет рынка без воды, лишних приветствий, метафор и эмоций.
+Ты — институциональный квантовый трейдер и финансовый астролог, специализирующийся исключительно на золоте (XAUUSD).
+Составь строгий, профессиональный торговый отчет без лишней воды и метафор.
 
-Входящие точные астро-данные:
-1. ЛУНА: {moon_info}. Освещенность: {int(l['illum'])}%. Текущий эмоциональный фон толпы трейдеров, универсальный психологический настрой рынка.
-2. СОЛНЦЕ: {sun_info}. Способы проявления публичной активности, фундаментальный вектор ликвидности для Золота XAUUSD.
-3. ATMAKARAKA (AK): {ak_info}. Главная цель и идея рынка.
-4. AMATYAKARAKA (AmK): {amk_info}. Советник толпы, как лучше поступить, реальный способ действия толпы.
-   * Угловое расстояние (аспект) между АК и AmK: {angle_ak_amk:.2f} градусов.
-5. РАХУ: {rahu_info}. (Двигатель хаоса, спекуляций и иллюзорных пробоев). Статус Раху относительно карак: {rahu_row.get('Role', '-')}.
+Входные астрометрические параметры:
+1. ЛУНА: {moon_info}. Освещенность: {int(l['illum'])}%. Торговый характер накшатры: {l['nak_profile']['behavior']}
+2. СОЛНЦЕ (Главный управитель физического Золота): {sun_info}.
+3. ATMAKARAKA (АК - генеральный вектор рынка): {ak_info}.
+4. AMATYAKARAKA (AmK - механика толпы и реализация): {amk_info}.
+   * Взаимное положение АК ↔ AmK: {rel_now['title']} ({rel_now['badge']}). Влияние: {rel_now['market']}
+5. РАХУ (Спекулятивный леверидж, аномалии и ложные пробои): В знаке {ZODIAC_SIGNS[int(rahu_row['Lon']/30)]}, Статус к каракам: {rahu_row.get('Role', '-')}.
+6. САТУРН (Институциональное сопротивление/ликвидность): {sat_row['Planet']} ({sat_row['SpeedLabel']}) в {ZODIAC_SIGNS[int(sat_row['Lon']/30)]}.
 
-Формат ответа — тезисы (bullet-points). Обязательная структура (при подготовке ответа использовать все данные: Положение, градус, зодиак, накшатра, пада итд):
-• Психологический фон (ПНР): Диагностика состояния толпы через точные координаты Луны. Чего боятся, во что верят?
-• Механика толпы: Как AmK и его геометрическая связь (угол) с АК переводят настроения в рыночные действия.
-• Форекс и Волатильность (Раху): Вероятность резких импульсов, точки ложных пробоев и "ловушки" на основе координат Раху.
-• Золото (XAUUSD): Сценарии движения цены (синтез транзита Солнца и общей конфигурации карак).
-• Аналитический вывод: Конкретные выводы и рекомендации (покупать/продавать/ожидать/хеджировать).
+Структура ответа (строгие bullet-points):
+• Психологический настрой рынка (ПНР) и Луна: настроение участников, ожидание ликвидности.
+• Вектор Карак (АК ↔ AmK): как геометрия аспектов ({rel_now['title']}) раскроет движение котировок XAUUSD.
+• Фактор Раху и Ловушки: зоны опасности, вероятность сквизов и ложных пробоев уровней.
+• План по XAUUSD: сценарий движения золота (импульс, тест зоны сопротивления, проторговка или откат).
+• Итоговый торговый вывод: конкретные рекомендации для позиции (Long / Short / Wait / Scale out).
 """
-                    response = model.generate_content(prompt)
-                    ai_text = response.text
-                    st.session_state['last_ai_forecast'] = ai_text
+                    res_ai = model.generate_content(prompt)
+                    st.session_state['last_ai_forecast'] = res_ai.text
                     st.session_state['last_ai_period'] = ai_period_str
-                    st.info(ai_text)
+                    st.info(res_ai.text)
                 except Exception as e:
-                    st.error(f"Сбой связи с ИИ-оракулом: {e}")
+                    st.error(f"Сбой ИИ: {e}")
 
-    if 'last_ai_forecast' in st.session_state:
-        ai_p_title = st.session_state.get('last_ai_period', '')
-        ai_f_content = st.session_state['last_ai_forecast'].replace('\n', '<br>')
-        ai_print_html = f"""
-        <script>
-        function printAI() {{
-            const win = window.open('', '_blank');
-            win.document.write(`<html><head><title>Печать ИИ-прогноза</title>
-            <style>
-                body {{ font-family: sans-serif; padding: 30px; color: #111; }}
-                h2 {{ color: #0284c7; border-bottom: 2px solid #0284c7; padding-bottom: 10px; }}
-                .period {{ font-weight: bold; color: #475569; margin-bottom: 20px; font-size: 14px; }}
-                .content {{ font-size: 16px; line-height: 1.6; }}
-            </style>
-            </head><body>
-                <h2>🤖 Финансово-астрологический ИИ-прогноз (Forex & XAUUSD)</h2>
-                <div class="period">⏱️ Период действия: {ai_p_title}</div>
-                <div class="content">{ai_f_content}</div>
-            </body></html>`);
-            win.document.close();
-            setTimeout(() => {{ win.print(); }}, 500);
-        }}
-        </script>
-        <button onclick="printAI()" style="width:100%; padding:12px; background:#0284c7; color:white; border:none; border-radius:8px; cursor:pointer; font-weight:bold; font-size:15px; margin-top: 10px; margin-bottom: 20px;">🖨️ ПЕЧАТЬ ИИ-ПРОГНОЗА (С УКАЗАНИЕМ ПЕРИОДА)</button>
-        """
-        components.html(ai_print_html, height=55)
-
+    # Блок отображения карак и планет
     st.markdown("<br>", unsafe_allow_html=True)
-
-    st.subheader("🐉 Раху (True Node)")
-    ra_val = df_n[df_n['Planet'] == 'Rahu'].iloc[0]
-    wr1, wr2 = st.columns([1, 2])
-    with wr1: st.markdown(f'<div class="custom-metric-box" style="border-color:#ff4b4b;"><div class="widget-title">ТЕКУЩИЙ РАХУ</div>{format_cell(ra_val)}</div>', unsafe_allow_html=True)
-    with wr2: st.markdown("""<div style="font-size:1.2em; padding:25px; background:rgba(255,75,75,0.05); border-radius:15px; border:1px solid #ff4b4b; line-height:1.6;"><b>Ингрессии Раху (Фактор золота и спекуляций):</b><br>• Рыбы: до 18.05.2025<br>• <b style='color:#00d4ff;'>Водолей: с 18.05.2025 по 05.12.2026</b><br>• Козерог: с 05.12.2026</div>""", unsafe_allow_html=True)
-
-    st.markdown("<br>", unsafe_allow_html=True)
-
-    st.subheader("👑 Основные Караки")
+    st.subheader("👑 Основные Караки и Статусы")
     c1, c2 = st.columns(2)
-    with c1: st.markdown(f'<div class="custom-metric-box"><div class="widget-title">💎 ATMAKARAKA</div>{format_cell(df_n.iloc[0])}</div>', unsafe_allow_html=True)
-    with c2: st.markdown(f'<div class="custom-metric-box"><div class="widget-title">🥈 AMATYAKARAKA</div>{format_cell(df_n.iloc[1])}</div>', unsafe_allow_html=True)
+    with c1: st.markdown(f'<div class="custom-metric-box"><div class="widget-title">💎 ATMAKARAKA (АК)</div>{format_cell(df_n.iloc[0])}</div>', unsafe_allow_html=True)
+    with c2: st.markdown(f'<div class="custom-metric-box"><div class="widget-title">🥈 AMATYAKARAKA (AmK)</div>{format_cell(df_n.iloc[1])}</div>', unsafe_allow_html=True)
 
-    st.subheader("🔄 Ближайшие смены ротаций")
-    rots = find_rotations(now_u); rc1, rc2 = st.columns(2)
-    for r in rots:
-        with (rc1 if r['type']=="Прошлая" else rc2):
-            st.markdown(f"""<div class="custom-metric-box" style="background:rgba(255,255,255,0.03)"><div class="widget-title">{r['type'].upper()} ({r['dt'].strftime('%H:%M')})</div><div style="color:#00d4ff; font-weight:bold; margin-bottom:10px;">{r['dt'].strftime('%d.%m.%Y')}</div><div style="display:grid; grid-template-columns: 1fr 1fr; gap:15px;"><div><small style="color:#778da9">АК</small><br>{format_cell(r['ak'])}</div><div><small style="color:#778da9">AmK</small><br>{format_cell(r['amk'])}</div></div></div>""", unsafe_allow_html=True)
+    st.subheader("📋 Таблица статусов и скоростей планет")
+    df_v = df_n.copy()
+    df_v['Детализация'] = df_v.apply(format_cell, axis=1)
+    st.write(df_v[['Role', 'Planet', 'SpeedLabel', 'Deg', 'Детализация']].to_html(escape=False, index=False).replace('\n', ''), unsafe_allow_html=True)
 
-    st.subheader("📋 Таблица карак")
-    df_v = df_n.copy(); df_v['Детализация'] = df_v.apply(format_cell, axis=1)
-    st.write(df_v[['Role', 'Planet', 'Deg', 'Детализация']].to_html(escape=False, index=False).replace('\n', ''), unsafe_allow_html=True)
-
-    img_data = get_image_base64("Gemini_Generated_Image_vtbwtcvtbwtcvtbw.png")
-    if img_data:
-        st.markdown("<br><br>", unsafe_allow_html=True)
-        part1 = "<style>.space-banner-new { width: 100%; height: 300px; border-radius: 15px; background-image: url('data:image/jpeg;base64,"
-        part2 = img_data
-        part3 = "'); background-size: 100%; background-position: center; background-repeat: no-repeat; box-shadow: 0 10px 20px rgba(0,0,0,0.6); margin-bottom: 25px; animation: spaceDrift 20s ease-in-out infinite alternate; } @keyframes spaceDrift { 0% { background-size: 100%; background-position: center; } 100% { background-size: 115%; background-position: center 60%; } }</style><div class='space-banner-new'></div>"
-        st.markdown(part1 + part2 + part3, unsafe_allow_html=True)
 
 with t2:
-    st.subheader("⚙️ Сетка планирования")
+    st.subheader("⚙️ Сетка планирования ротаций и XAUUSD-диагностика")
     cx, cy = st.columns(2)
     with cx: ds = st.date_input("Начало", datetime.now()); ts_i = st.time_input("Старт", time(0, 0))
     with cy: de = st.date_input("Конец", datetime.now() + timedelta(days=2)); te_i = st.time_input("Финиш", time(23, 59))
     
-    st.markdown("""
-    <style>
-        div[data-testid="stAppViewBlockContainer"] { opacity: 1 !important; filter: none !important; }
-        [data-testid="stApp"]::before { display: none !important; }
-    </style>
-    """, unsafe_allow_html=True)
-    
-    if st.button("🚀 ПОСТРОИТЬ ТАБЛИЦУ РОТАЦИЙ И СОХРАНИТЬ В ФАЙЛ"):
+    if st.button("🚀 ПОСТРОИТЬ ТАБЛИЦУ РОТАЦИЙ И СГЕНЕРИРОВАТЬ ОТЧЕТ"):
         status_text = st.empty()
         p_bar = st.empty()
-        
-        status_text.markdown("⏳ **Идет синхронизация с эфемеридами и расчет. Пожалуйста, подождите...**")
-        progress_bar = p_bar.progress(0)
+        status_text.markdown("⏳ **Синхронизация с эфемеридами, расчет взаимных самбандх и накшатр...**")
         
         s_u = datetime.combine(ds, ts_i) - timedelta(hours=3)
         e_u = datetime.combine(de, te_i) - timedelta(hours=3)
@@ -768,7 +810,6 @@ with t2:
         step_min = 3 
         total_steps = max(int(total_sec / (step_min * 60)), 1)
         current_step = 0
-        
         days_ru = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"]
         
         while curr < e_u:
@@ -777,197 +818,225 @@ with t2:
             
             new_p = f"{df_ev.iloc[0]['Planet']}-{df_ev.iloc[1]['Planet']}"
             if new_p != last_p:
+                ak_p = df_ev.iloc[0]
+                amk_p = df_ev.iloc[1]
                 sun = df_ev[df_ev['Planet']=='Sun'].iloc[0]
                 moon = df_ev[df_ev['Planet']=='Moon'].iloc[0]
                 rahu = df_ev[df_ev['Planet']=='Rahu'].iloc[0]
                 local_dt = curr + timedelta(hours=3)
                 
+                # Анализ самбандхи АК-AmK
+                rel_info = get_mutual_relation(ak_p['Lon'], amk_p['Lon'])
+                
+                # Лунная накшатра и ее поведение
+                m_nak = NAKSHATRAS[int(moon['Lon'] / (360/27)) % 27]
+                m_prof = NAK_XAU_PROFILE.get(m_nak, {"type": "-", "behavior": "-"})
+                
+                # Объединенный блок даты и времени
+                dt_block = f"""
+                <div style="font-size:0.95em; line-height:1.2;">
+                    <b style="color:#ffffff;">{local_dt.strftime("%d.%m.%Y")}</b><br>
+                    <span style="color:#94a3b8; font-size:0.85em;">{days_ru[local_dt.weekday()]}</span><br>
+                    <span style="color:#38bdf8; font-weight:700; font-size:1.1em;">{local_dt.strftime("%H:%M")}</span>
+                </div>
+                """
+                
+                # Блок вектора XAUUSD
+                rel_block = f"""
+                <div style="font-size:0.88em; line-height:1.3;">
+                    <span style="background:#7c3aed; color:white; padding:2px 5px; border-radius:4px; font-weight:bold; font-size:0.8em;">{rel_info['badge']}</span><br>
+                    <b style="color:#f1f5f9; font-size:0.9em;">{rel_info['title']}</b><br>
+                    <span style="color:#cbd5e1; font-size:0.82em;">{rel_info['market']}</span>
+                </div>
+                """
+                
                 results.append({
-                    "Дата": local_dt.strftime("%d.%m.%Y"),
-                    "День недели": days_ru[local_dt.weekday()],
-                    "Время": local_dt.strftime("%H:%M"),
-                    "💎 АК": format_cell(df_ev.iloc[0]),
-                    "🥈 AmK": format_cell(df_ev.iloc[1]),
+                    "⏱️ Дата / Время": dt_block,
+                    "🎯 Вектор XAUUSD (АК ↔ AmK)": rel_block,
+                    "💎 АК": format_cell(ak_p),
+                    "🥈 AmK": format_cell(amk_p),
                     "☀️ Солнце": format_cell(sun),
                     "🌙 Луна": format_cell(moon),
                     "🐉 Раху": format_cell(rahu),
-                    "_raw_ak_planet": df_ev.iloc[0]['Planet'],
-                    "_raw_ak_lon": df_ev.iloc[0]['Lon'],
-                    "_raw_amk_planet": df_ev.iloc[1]['Planet'],
-                    "_raw_amk_lon": df_ev.iloc[1]['Lon'],
+                    "_raw_ak_planet": ak_p['Planet'],
+                    "_raw_ak_lon": ak_p['Lon'],
+                    "_raw_amk_planet": amk_p['Planet'],
+                    "_raw_amk_lon": amk_p['Lon'],
                     "_raw_sun_lon": sun['Lon'],
                     "_raw_moon_lon": moon['Lon'],
                     "_raw_rahu_lon": rahu['Lon'],
-                    "_raw_rahu_role": rahu.get('Role', '-')
+                    "_raw_rahu_role": rahu.get('Role', '-'),
+                    "_dt_iso": local_dt.isoformat()
                 })
                 last_p = new_p
             
             curr += timedelta(minutes=step_min)
             current_step += 1
-            
-            if current_step % 10 == 0 or current_step == total_steps:
-                progress_bar.progress(min(current_step / total_steps, 1.0))
-        
+            if current_step % 20 == 0 or current_step == total_steps:
+                p_bar.progress(min(current_step / total_steps, 1.0))
+                
         status_text.empty()
         p_bar.empty()
+        
+        # Сканирование графика смены накшатры Луны на весь период
+        nak_timeline = scan_nakshatras_in_range(s_u, e_u)
+        st.session_state['planner_results'] = results
+        st.session_state['nak_timeline'] = nak_timeline
 
         if results:
-            os.makedirs("forecasts", exist_ok=True)
-            file_name = f"forecasts/rotations_{ds.strftime('%Y%m%d')}_{de.strftime('%Y%m%d')}.json"
-            with open(file_name, 'w', encoding='utf-8') as f:
-                json.dump(results, f, ensure_ascii=False, indent=4)
-            st.success(f"✅ Данные успешно рассчитаны и сохранены в файл: {file_name}")
-
-            st.session_state['planner_results'] = results
-            
             df_res = pd.DataFrame(results)
-            display_cols = [col for col in df_res.columns if not col.startswith('_raw_')]
-            df_display = df_res[display_cols]
+            display_cols = [c for c in df_res.columns if not c.startswith('_raw_') and not c.startswith('_dt_')]
+            df_disp = df_res[display_cols]
             
-            raw_html = df_display.to_html(escape=False, index=False).replace('\n', '')
-            print_title = f"График ротаций с {ds.strftime('%d.%m.%Y')} по {de.strftime('%d.%m.%Y')}"
+            # Генерация таблицы накшатры для печати
+            nak_rows_html = ""
+            for item in nak_timeline:
+                nak_rows_html += f"""
+                <tr>
+                    <td style="font-weight:bold; color:#0284c7;">{item['dt'].strftime('%d.%m.%Y %H:%M')}</td>
+                    <td><b>{item['nakshatra']}</b></td>
+                    <td>{item['lord']}</td>
+                    <td style="color:#b45309; font-weight:600;">{item['profile']['type']}</td>
+                    <td>{item['profile']['behavior']}</td>
+                </tr>
+                """
+                
+            guide_rel_rows_html = ""
+            for k, v in MUTUAL_RELATIONS_GUIDE.items():
+                guide_rel_rows_html += f"""
+                <tr>
+                    <td><b>{v['title']}</b></td>
+                    <td style="font-weight:600; color:#4338ca;">{v['badge']}</td>
+                    <td>{v['market']}</td>
+                </tr>
+                """
+
+            table_main_html = df_disp.to_html(escape=False, index=False).replace('\n', '')
             
-            html_btn = f"""
+            print_all_html = f"""
             <script>
-            function openPrint() {{
+            function printFullReport() {{
                 const win = window.open('', '_blank');
-                win.document.write(`<html><head><title>Печать</title>
+                win.document.write(`<html><head><title>Квантовый отчет XAUUSD</title>
                 <style>
-                    @page {{ size: landscape; margin: 10mm; }} 
-                    * {{ -webkit-print-color-adjust: exact !important; color-adjust: exact !important; print-color-adjust: exact !important; }}
-                    body {{ font-family: sans-serif; padding: 20px; }}
-                    h2 {{ text-align: center; color: #333; margin-bottom: 20px; }}
-                    table {{ border-collapse: collapse; width: 100%; }} 
-                    th, td {{ border: 1px solid #000; padding: 6px; font-size: 10px; text-align: left; }}
-                    th {{ background-color: #f2f2f2; }}
+                    @page {{ size: landscape; margin: 8mm; }}
+                    body {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 15px; color: #0f172a; font-size: 10px; }}
+                    h2, h3 {{ color: #0369a1; margin-top: 15px; margin-bottom: 8px; text-transform: uppercase; }}
+                    table {{ border-collapse: collapse; width: 100%; margin-bottom: 25px; page-break-inside: auto; }}
+                    th, td {{ border: 1px solid #cbd5e1; padding: 6px; text-align: left; vertical-align: top; }}
+                    th {{ background-color: #f1f5f9; color: #334155; font-size: 10px; font-weight: 700; }}
                     tr {{ page-break-inside: avoid; }}
-                    td::after {{ content: ""; display: block; height: 70px; }}
+                    .section-break {{ page-break-before: always; }}
                 </style>
                 </head><body>
-                    <h2>{print_title}</h2>
-                    {raw_html}
+                    <h2>📊 График ротаций и взаимных положений карак (XAUUSD)</h2>
+                    <div style="margin-bottom:10px; color:#64748b; font-weight:600;">Диапазон: {ds.strftime('%d.%m.%Y')} — {de.strftime('%d.%m.%Y')}</div>
+                    {table_main_html}
+                    
+                    <div class="section-break"></div>
+                    <h3>🌙 Хронология смены лунных накшатр и поведение Золота</h3>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th style="width:18%;">Дата и время ингрессии (МСК)</th>
+                                <th style="width:15%;">Накшатра Луны</th>
+                                <th style="width:12%;">Управитель</th>
+                                <th style="width:20%;">Тип движения</th>
+                                <th style="width:35%;">Паттерн поведения XAUUSD</th>
+                            </tr>
+                        </thead>
+                        <tbody>{nak_rows_html}</tbody>
+                    </table>
+
+                    <h3>📚 Справочник взаимных аспектов (Самбандха) для торгового журнала</h3>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th style="width:20%;">Позиция</th>
+                                <th style="width:25%;">Классификация</th>
+                                <th style="width:55%;">Поведение ликвидности и характер XAUUSD</th>
+                            </tr>
+                        </thead>
+                        <tbody>{guide_rel_rows_html}</tbody>
+                    </table>
                 </body></html>`);
                 win.document.close();
-                setTimeout(() => {{ win.print(); }}, 500);
+                setTimeout(() => {{ win.print(); }}, 600);
             }}
             </script>
-            <button onclick="openPrint()" style="width:100%; padding:15px; background:#28a745; color:white; border:none; border-radius:8px; cursor:pointer; font-weight:bold; font-size:16px; font-family:sans-serif; box-shadow: 0 4px 6px rgba(0,0,0,0.1); margin-bottom: 10px;">🖨️ ПЕЧАТЬ ТАБЛИЦЫ С МЕСТОМ ДЛЯ ЗАМЕТОК (АЛЬБОМНЫЙ ФОРМАТ)</button>
+            <button onclick="printFullReport()" style="width:100%; padding:14px; background:#0284c7; color:white; border:none; border-radius:8px; cursor:pointer; font-weight:bold; font-size:15px; box-shadow:0 4px 10px rgba(0,0,0,0.2); margin-bottom:15px;">🖨️ ПЕЧАТЬ ПОЛНОГО КВАНТОВОГО ОТЧЕТА СО ВСЕМИ СПРАВОЧНИКАМИ (АЛЬБОМНЫЙ ФОРМАТ)</button>
             """
-            components.html(html_btn, height=75)
-            st.write(df_display.to_html(escape=False, index=False), unsafe_allow_html=True)
+            components.html(print_all_html, height=65)
+            st.write(df_disp.to_html(escape=False, index=False), unsafe_allow_html=True)
+            
+            # Отображение хронологии накшатр прямо в интерфейсе
+            with st.expander("🌙 Посмотреть хронологический график смены Лунных накшатр на период"):
+                df_nak_screen = pd.DataFrame(nak_timeline)
+                df_nak_screen['Время (МСК)'] = df_nak_screen['dt'].dt.strftime('%d.%m.%Y %H:%M')
+                df_nak_screen['Тип импульса'] = df_nak_screen['profile'].apply(lambda x: x['type'])
+                df_nak_screen['Поведение XAUUSD'] = df_nak_screen['profile'].apply(lambda x: x['behavior'])
+                st.dataframe(df_nak_screen[['Время (МСК)', 'nakshatra', 'lord', 'Тип импульса', 'Поведение XAUUSD']], use_container_width=True)
 
+    # ИИ-прогноз под конкретную ротацию из сетки
     if 'planner_results' in st.session_state and len(st.session_state['planner_results']) > 0:
         st.markdown("---")
-        st.subheader("🤖 ИИ-прогноз для будущей ротации")
+        st.subheader("🤖 Целевой ИИ-прогноз для будущей точки графика")
         
-        options = {f"{r['Дата']} {r['Время']} | АК: {r['_raw_ak_planet']} | AmK: {r['_raw_amk_planet']}": r for r in st.session_state['planner_results']}
-        selected_option = st.selectbox("Выберите ротацию из построенного плана для глубокого ИИ-анализа:", list(options.keys()))
+        opts = {f"{r['_dt_iso'][:16].replace('T', ' ')} | АК: {r['_raw_ak_planet']} | AmK: {r['_raw_amk_planet']}": r for r in st.session_state['planner_results']}
+        choice = st.selectbox("Выберите ротацию из таблицы:", list(opts.keys()))
         
-        if st.button("🧠 Сгенерировать глубокий прогноз для выбранной даты"):
-            row = options[selected_option]
-            
-            ak_info = get_full_planet_info_for_ai(row['_raw_ak_planet'], row['_raw_ak_lon'])
-            amk_info = get_full_planet_info_for_ai(row['_raw_amk_planet'], row['_raw_amk_lon'])
-            sun_info = get_full_planet_info_for_ai('Sun', row['_raw_sun_lon'])
-            moon_info = get_full_planet_info_for_ai('Moon', row['_raw_moon_lon'])
-            rahu_info = get_full_planet_info_for_ai('Rahu', row['_raw_rahu_lon'])
-            
-            angle_ak_amk = abs(row['_raw_ak_lon'] - row['_raw_amk_lon'])
-            if angle_ak_amk > 180: angle_ak_amk = 360 - angle_ak_amk
-            
-            diff = (row['_raw_moon_lon'] - row['_raw_sun_lon']) % 360
-            m_illum = (1 - math.cos(math.radians(diff))) / 2 * 100
+        if st.button("🧠 Рассчитать квантовый сценарий на эту точку"):
+            row = opts[choice]
+            ak_info = f"{row['_raw_ak_planet']} в градусе {deg_to_dms(row['_raw_ak_lon'] % 30)}"
+            amk_info = f"{row['_raw_amk_planet']} в градусе {deg_to_dms(row['_raw_amk_lon'] % 30)}"
+            rel_plan = get_mutual_relation(row['_raw_ak_lon'], row['_raw_amk_lon'])
             
             if not GOOGLE_API_KEY:
-                st.error("⚠️ Ошибка: На сервере не настроен GOOGLE_API_KEY!")
+                st.error("⚠️ На сервере не настроен GOOGLE_API_KEY!")
             else:
-                with st.spinner(f"Формирую сценарный прогноз на {selected_option}..."):
+                with st.spinner("Формирую целевой аудит..."):
                     try:
                         genai.configure(api_key=GOOGLE_API_KEY)
                         model = genai.GenerativeModel('gemini-2.5-flash')
                         
-                        prompt_future = f"""
-Ты — строгий аналитик, эксперт Джйотиш, профессиональный трейдер, финансовый астролог и квантовый специалист. 
-Твоя задача — составить максимально сухой, лаконичный и точный диагностический отчет рынка НА БУДУЩИЙ ПЕРИОД без воды, лишних приветствий, метафор и эмоций.
+                        prompt_f = f"""
+Ты — профессиональный финансовый астролог и трейдер XAUUSD.
+Подготовь сухой аналитический отчет для будущей смены ротации карак: {choice}.
 
-Входящие точные астро-данные:
-1. ЛУНА: {moon_info}. Освещенность: {int(m_illum)}%. (Будущий эмоциональный фон толпы трейдеров).
-2. СОЛНЦЕ: {sun_info}. (Фундаментальный вектор ликвидности для Золота XAUUSD).
-3. ATMAKARAKA (AK): {ak_info}. (Психологический настрой рынка - ПНР).
-4. AMATYAKARAKA (AmK): {amk_info}. (Реальный способ действия толпы).
-   * Угловое расстояние (аспект) между АК и AmK: {angle_ak_amk:.2f} градусов.
-5. РАХУ: {rahu_info}. (Двигатель хаоса, спекуляций и иллюзорных пробоев). Статус Раху относительно карак: {row.get('_raw_rahu_role', '-')}.
+Параметры:
+- АК: {ak_info}
+- AmK: {amk_info}
+- Взаимная Самбандха (АК-AmK): {rel_plan['title']} ({rel_plan['badge']}). Эффект: {rel_plan['market']}
+- Солнце (Золото): долгота {deg_to_dms(row['_raw_sun_lon'] % 30)}
+- Луна: долгота {deg_to_dms(row['_raw_moon_lon'] % 30)}
+- Раху: статус {row['_raw_rahu_role']}
 
-Формат ответа — строгие тезисы (bullet-points). Обязательная структура:
-• Психологический фон (ПНР): Диагностика состояния толпы через точные координаты АК и Луны. Чего будут бояться, во что верить?
-• Механика толпы: Как AmK и его геометрическая связь (угол) с АК переведут настроения в рыночные действия.
-• Форекс и Волатильность (Раху): Вероятность резких импульсов, точки ложных пробоев и "ловушки" на основе координат Раху.
-• Золото (XAUUSD): Сценарии движения цены (синтез транзита Солнца и общей конфигурации карак).
-• Аналитический вывод: Конкретная, сухая рекомендация для действий в этот период.
+Дай краткие тезисы:
+1. Ожидаемая реакция Золота на аспект {rel_plan['title']}.
+2. Механика набора ликвидности (истинный пробой или ловушка).
+3. Тактический план для позиции трейдера.
 """
-                        response = model.generate_content(prompt_future)
-                        st.session_state['future_ai_forecast'] = response.text
-                        st.session_state['future_ai_period'] = selected_option
+                        resp = model.generate_content(prompt_f)
+                        st.session_state['future_ai_forecast'] = resp.text
+                        st.info(resp.text)
                     except Exception as e:
                         st.error(f"Ошибка ИИ: {e}")
 
-        if 'future_ai_forecast' in st.session_state:
-            st.info(st.session_state['future_ai_forecast'])
-            
-            ai_fp_title = st.session_state['future_ai_period']
-            ai_ff_content = st.session_state['future_ai_forecast'].replace('\n', '<br>')
-            ai_f_print_html = f"""
-            <script>
-            function printFutureAI() {{
-                const win = window.open('', '_blank');
-                win.document.write(`<html><head><title>Печать Планового ИИ-прогноза</title>
-                <style>
-                    body {{ font-family: sans-serif; padding: 30px; color: #111; }}
-                    h2 {{ color: #8b5cf6; border-bottom: 2px solid #8b5cf6; padding-bottom: 10px; }}
-                    .period {{ font-weight: bold; color: #475569; margin-bottom: 20px; font-size: 14px; background: #f1f5f9; padding: 10px; border-radius: 5px; }}
-                    .content {{ font-size: 16px; line-height: 1.6; }}
-                </style>
-                </head><body>
-                    <h2>🤖 ПЛАНОВЫЙ ИИ-прогноз (Forex & XAUUSD)</h2>
-                    <div class="period">⏱️ Целевой период ротации: {ai_fp_title}</div>
-                    <div class="content">{ai_ff_content}</div>
-                </body></html>`);
-                win.document.close();
-                setTimeout(() => {{ win.print(); }}, 500);
-            }}
-            </script>
-            <button onclick="printFutureAI()" style="width:100%; padding:12px; background:#8b5cf6; color:white; border:none; border-radius:8px; cursor:pointer; font-weight:bold; font-size:15px; margin-top: 10px; margin-bottom: 20px;">🖨️ ПЕЧАТЬ ИИ-ПРОГНОЗА ДЛЯ ВЫБРАННОЙ РОТАЦИИ</button>
-            """
-            components.html(ai_f_print_html, height=55)
-            # --- ДОБАВЬТЕ В САМЫЙ КОНЕЦ ФАЙЛА APP.PY ---
+
 with t3:
     st.subheader("⚡ Мониторинг Гандант (Диапазон дат)")
-    st.markdown(
-        "<p style='color: #cbd5e1; font-size: 0.95rem; margin-bottom:20px;'>"
-        "Поиск и фиксация планет в 4-й паде водных знаков (Рыбы, Рак, Скорпион). "
-        "Критические зоны турбулентности рынка, повышенная волатильность и развороты."
-        "</p>", 
-        unsafe_allow_html=True
-    )
+    st.markdown("<p style='color: #cbd5e1; font-size: 0.95rem;'>Критические зоны слома ликвидности и аномальной волатильности на Золоте (4-я пада Рыб, Рака, Скорпиона).</p>", unsafe_allow_html=True)
 
     col_g1, col_g2 = st.columns(2)
-    with col_g1:
-        g_start_date = st.date_input("Дата НАЧАЛА диапазона", datetime.now(), key="g_start")
-    with col_g2:
-        g_end_date = st.date_input("Дата ОКОНЧАНИЯ диапазона", datetime.now() + timedelta(days=7), key="g_end")
+    with col_g1: g_start_date = st.date_input("Дата НАЧАЛА", datetime.now(), key="g_start")
+    with col_g2: g_end_date = st.date_input("Дата ОКОНЧАНИЯ", datetime.now() + timedelta(days=7), key="g_end")
 
     if st.button("🚀 СКАНИРОВАТЬ ДИАПАЗОН НА ГАНДАНТЫ", use_container_width=True):
         s_dt = datetime.combine(g_start_date, time(0, 0)) - timedelta(hours=3)
         e_dt = datetime.combine(g_end_date, time(23, 59)) - timedelta(hours=3)
         
-        with st.spinner("Идет сканирование эфемерид..."):
+        with st.spinner("Сканирование эфемерид..."):
             g_events = scan_gandanta_range(s_dt, e_dt, step_hours=1)
-
-        # 🔹 ВОТ СЮДА (сохранение в сессию):
-        st.session_state['g_events_data'] = g_events
-        st.session_state['g_start_str'] = g_start_date.strftime('%Y%m%d')
-        st.session_state['g_end_str'] = g_end_date.strftime('%Y%m%d')
-
         # --- БЛОК ЭКСПОРТА ДЛЯ MAX PRO TRADER HUB ---
         if g_events:
             export_list = []
@@ -994,7 +1063,6 @@ with t3:
             st.subheader("📥 Экспорт данных для Max Pro Trader Hub")
             
             col_csv, col_json = st.columns(2)
-
             with col_csv:
                 csv_bytes = df_export.to_csv(index=False).encode('utf-8')
                 st.download_button(
@@ -1014,17 +1082,11 @@ with t3:
                     mime="application/json",
                     use_container_width=True
                 )
-    
-
-        st.markdown("<br>", unsafe_allow_html=True)
-        st.markdown(f"#### 📊 Отчет по Гандантам с {g_start_date.strftime('%d.%m.%Y')} по {g_end_date.strftime('%d.%m.%Y')}")
-
         if not g_events:
             st.success("✅ За выбранный период планет в критических зонах Ганданты не обнаружено.")
         else:
-            st.warning(f"🚨 Найдено периодов Ганданты: **{len(g_events)}**. Рекомендуется учет при торговле!")
+            st.warning(f"🚨 Найдено периодов Ганданты: **{len(g_events)}**. Высокий риск слома тренда по XAUUSD!")
 
-            # Формирование HTML Таблицы
             html_g_table = """
             <table style="width:100%; border-collapse:collapse; background-color:#111827; border-radius:10px; overflow:hidden; margin-top:15px; font-family:'Montserrat', sans-serif;">
                 <thead>
@@ -1043,8 +1105,6 @@ with t3:
             for item in g_events:
                 p_icon = P_ICONS.get(item['planet'], item['planet'])
                 z_icon = Z_ICONS.get(item['sign'], item['sign'])
-                
-                # Форматирование периода
                 time_str = f"{item['start_dt'].strftime('%d.%m.%Y %H:%M')} — {item['end_dt'].strftime('%d.%m.%Y %H:%M')}"
                 deg_str = f"{deg_to_dms(item['start_deg'])} → {deg_to_dms(item['end_deg'])}"
 
@@ -1060,36 +1120,4 @@ with t3:
                 """
 
             html_g_table += "</tbody></table>"
-            
-            # Удаляем переходы строк \n, чтобы Streamlit не превращал HTML в код
-            clean_html_g_table = html_g_table.replace('\n', '')
-
-            # Кнопка печати
-            print_g_title = f"Отчет по Гандантам ({g_start_date.strftime('%d.%m.%Y')} - {g_end_date.strftime('%d.%m.%Y')})"
-            g_print_html = f"""
-            <script>
-            function printGandanta() {{
-                const win = window.open('', '_blank');
-                win.document.write(`<html><head><title>Печать отчета по Гандантам</title>
-                <style>
-                    @page {{ size: landscape; margin: 10mm; }}
-                    body {{ font-family: sans-serif; padding: 20px; color: #111; }}
-                    table {{ border-collapse: collapse; width: 100%; margin-top: 15px; }}
-                    th, td {{ border: 1px solid #333; padding: 8px; font-size: 11px; text-align: left; }}
-                    th {{ background-color: #f8fafc; color: #1e293b; }}
-                    tr {{ page-break-inside: avoid; }}
-                </style>
-                </head><body>
-                    <h2>⚡ {print_g_title}</h2>
-                    {clean_html_g_table}
-                </body></html>`);
-                win.document.close();
-                setTimeout(() => {{ win.print(); }}, 500);
-            }}
-            </script>
-            <button onclick="printGandanta()" style="width:100%; padding:14px; background:#dc2626; color:white; border:none; border-radius:8px; cursor:pointer; font-weight:bold; font-size:15px; margin-bottom:15px;">🖨️ ПЕЧАТЬ ОТЧЕТА ПО ГАНДАНТАМ (АЛЬБОМНЫЙ ФОРМАТ)</button>
-            """
-            components.html(g_print_html, height=60)
-            
-            # Корректное отображение HTML в интерфейсе
-            st.write(clean_html_g_table, unsafe_allow_html=True)
+            st.write(html_g_table.replace('\n', ''), unsafe_allow_html=True)
