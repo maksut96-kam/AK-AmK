@@ -746,10 +746,10 @@ with t1:
 <div style="color: #f59e0b; font-weight:600; font-size:0.95em; margin-top:4px;">{l['nak_profile']['type']}</div>
 </div>
 </div>
-<div style="margin-top:15px; padding:12px; background:rgba(56, 189, 248, 0.08); border-left:4px solid #38bdf8; border-radius:6px;">
+<div style="margin-top:15px; padding:12px; background:rgba(56, 189, 248, 0.08); border-left:4px solid #38bdf8; border-radius:8px; backdrop-filter:blur(6px);">
 <div style="font-size:0.9em; color:#cbd5e1;"><b>Поведение XAUUSD:</b> {l['nak_profile']['behavior']}</div>
 </div>
-<div style="margin-top:15px; padding:12px; background:rgba(15, 23, 42, 0.9); border:1px solid rgba(255, 255, 255, 0.1); border-radius:8px;">
+<div style="margin-top:15px; padding:12px; background:rgba(255, 255, 255, 0.04); border:1px solid rgba(255, 255, 255, 0.12); border-radius:10px; backdrop-filter:blur(6px);">
 <div style="font-size:0.85em; color:#94a3b8; text-transform:uppercase; letter-spacing:1px;">⏳ Следующая ингрессия накшатры:</div>
 <div style="font-size:1.05em; color:#f1f5f9; margin-top:4px;">{nak_change_str}</div>
 <div style="font-size:0.85em; color:#94a3b8; margin-top:2px;">Характер следующей накшатры: <span style="color:#f59e0b;">{next_nak['profile']['type'] if next_nak else '-'}</span> — {next_nak['profile']['behavior'] if next_nak else '-'}</div>
