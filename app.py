@@ -324,29 +324,38 @@ def check_gandanta(lon):
 def get_planet_speed_data(t_ut, obj_id, flags):
     pos, _ = swe.calc_ut(t_ut, obj_id, flags)
     lon = pos[0]
-    speed = pos[3]
+    speed = pos[3]  # градусы в сутки
     
+    # Строгие астрономические пороги истинной остановки (планета почти не сдвигается за сутки)
     thresholds = {
-        swe.MERCURY: 0.10,
-        swe.VENUS: 0.08,
-        swe.MARS: 0.05,
-        swe.JUPITER: 0.02,
-        swe.SATURN: 0.01
+        swe.MERCURY: 0.02,
+        swe.VENUS: 0.015,
+        swe.MARS: 0.012,
+        swe.JUPITER: 0.005,
+        swe.SATURN: 0.003
     }
-    th = thresholds.get(obj_id, 0.03)
+    th = thresholds.get(obj_id, 0.005)
     
-    if abs(speed) <= th:
-        st_code = "S"
-        st_label = "Стационар"
-        st_badge = "<span style='background:#f59e0b; color:black; padding:1px 5px; border-radius:3px; font-size:0.75em; font-weight:bold;'>⏸️ СТАЦИОНАР</span>"
-    elif speed < 0:
-        st_code = "R"
-        st_label = "Ретро"
-        st_badge = "<span style='background:#ef4444; color:white; padding:1px 5px; border-radius:3px; font-size:0.75em; font-weight:bold;'>🔄 RETRO</span>"
+    is_stationary = abs(speed) <= th
+    
+    if speed < 0:
+        if is_stationary:
+            st_code = "SR"
+            st_label = "Стационар (Ретро)"
+            st_badge = "<span style='background:#f59e0b; color:black; padding:1px 6px; border-radius:3px; font-size:0.75em; font-weight:bold;'>⏸️ РЕТРО-СТАЦИОНАР</span>"
+        else:
+            st_code = "R"
+            st_label = "Ретро"
+            st_badge = "<span style='background:#ef4444; color:white; padding:1px 6px; border-radius:3px; font-size:0.75em; font-weight:bold;'>🔄 RETRO</span>"
     else:
-        st_code = "D"
-        st_label = "Директ"
-        st_badge = "<span style='background:#10b981; color:white; padding:1px 5px; border-radius:3px; font-size:0.75em; font-weight:bold;'>▶️ ДИРЕКТ</span>"
+        if is_stationary:
+            st_code = "SD"
+            st_label = "Стационар (Директ)"
+            st_badge = "<span style='background:#f59e0b; color:black; padding:1px 6px; border-radius:3px; font-size:0.75em; font-weight:bold;'>⏸️ ДИРЕКТ-СТАЦИОНАР</span>"
+        else:
+            st_code = "D"
+            st_label = "Директ"
+            st_badge = "<span style='background:#10b981; color:white; padding:1px 6px; border-radius:3px; font-size:0.75em; font-weight:bold;'>▶️ ДИРЕКТ</span>"
         
     return lon, speed, st_code, st_label, st_badge
 
