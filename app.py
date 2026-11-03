@@ -94,7 +94,7 @@ def add_video_background(video_path="space_background.mp4"):
                 display: none !important;
             }}
 
-            /* Заголовки блоков (Unbounded с поддержкой кириллицы) */
+            /* Заголовки блоков */
             .stMarkdown h3, .stMarkdown h2, h2, h3 {{
                 font-family: 'Unbounded', sans-serif !important;
                 font-size: 1.1rem !important;
@@ -109,15 +109,29 @@ def add_video_background(video_path="space_background.mp4"):
                 font-family: 'Montserrat', sans-serif !important;
             }}
 
+            /* СБРОС СТАНДАРТНЫХ НЕПРОЗРАЧНЫХ ОБЕРТОК STREAMLIT */
+            [data-testid="stVerticalBlock"] > div:has(div.custom-metric-box),
+            [data-testid="stHorizontalBlock"] > div,
+            .element-container {{
+                background: transparent !important;
+            }}
+
+            /* ПОЛУПРОЗРАЧНЫЕ СТЕКЛЯННЫЕ ПАНЕЛИ МЕТРИК */
             .custom-metric-box {{
-                background: rgba(15, 23, 42, 0.65) !important;
-                border: 1px solid rgba(255, 255, 255, 0.2) !important;
-                border-radius: 15px !important;
+                background: rgba(15, 23, 42, 0.25) !important;
+                border: 1px solid rgba(255, 255, 255, 0.15) !important;
+                border-radius: 16px !important;
                 padding: 20px !important;
                 color: #ffffff !important;
-                backdrop-filter: blur(8px);
-                box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+                backdrop-filter: blur(12px) !important;
+                -webkit-backdrop-filter: blur(12px) !important;
+                box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3) !important;
             }}
+            .custom-metric-box:hover {{
+                border-color: rgba(56, 189, 248, 0.4) !important;
+                background: rgba(15, 23, 42, 0.35) !important;
+            }}
+
             .widget-title {{
                 font-family: 'Unbounded', sans-serif !important;
                 color: #38bdf8 !important;
