@@ -18,9 +18,9 @@ def get_image_base64(image_path):
         return "" 
 
 # ============================================================
-# ⛔ БЛОК 1: КОНФИГУРАЦИЯ И СТИЛИ
+# ⛔ БЛОК 1: КОНФИГУРАЦИЯ И СТИЛИ (ОРИГИНАЛ)
 # ============================================================
-st.set_page_config(page_title="Julia Assistant | XAUUSD Edition", layout="wide")
+st.set_page_config(page_title="Julia Assistant", layout="wide")
 
 def add_video_background(video_path="space_background.mp4"):
     try:
@@ -30,7 +30,7 @@ def add_video_background(video_path="space_background.mp4"):
         
         video_html = f"""
         <style>
-            @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Montserrat:wght@300;400;600;700&family=Rajdhani:wght@600;700&family=Space+Grotesk:wght@600;700&display=swap');
+            @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Montserrat:wght@300;400;600;700&family=Rajdhani:wght@600;700&family=Space+Grotesk:wght@600;700;800&family=Unbounded:wght@600;700;800&display=swap');
 
             .stApp {{
                 background: transparent !important;
@@ -52,11 +52,12 @@ def add_video_background(video_path="space_background.mp4"):
                 left: 0;
                 width: 100vw;
                 height: 100vh;
-                background: rgba(0, 5, 15, 0.70);
+                background: rgba(0, 5, 15, 0.65);
                 z-index: -1;
                 pointer-events: none;
             }}
             
+            /* CLEAN VIP MINIMAL HEADER */
             .header-box {{
                 background: transparent !important;
                 border: none !important;
@@ -67,58 +68,96 @@ def add_video_background(video_path="space_background.mp4"):
             }}
             .main-title {{
                 font-family: 'Space Grotesk', sans-serif !important;
-                font-size: 2.8rem !important;
-                font-weight: 700 !important;
-                letter-spacing: 3px !important;
+                font-size: 3.2rem !important;
+                font-weight: 800 !important;
+                letter-spacing: 4px !important;
                 color: #ffffff !important;
                 margin: 0 !important;
                 padding: 0 !important;
                 text-transform: uppercase !important;
                 line-height: 1.1 !important;
+                -webkit-text-fill-color: #ffffff !important;
             }}
             .sub-title {{
                 font-family: 'Montserrat', sans-serif !important;
-                font-size: 0.82rem !important;
-                font-weight: 500 !important;
-                letter-spacing: 5px !important;
-                color: #38bdf8 !important;
-                margin-top: 8px !important;
+                font-size: 0.85rem !important;
+                font-weight: 600 !important;
+                letter-spacing: 6px !important;
+                color: #94a3b8 !important;
+                margin-top: 10px !important;
+                opacity: 0.9;
                 text-transform: uppercase !important;
             }}
             
+            /* HIDE ANCHOR LINKS */
             .stMarkdown a.header-anchor, a.anchor-link {{
                 display: none !important;
             }}
 
+            /* Заголовки блоков (Unbounded с поддержкой кириллицы) */
+            .stMarkdown h3, .stMarkdown h2, h2, h3 {{
+                font-family: 'Unbounded', sans-serif !important;
+                font-size: 1.1rem !important;
+                font-weight: 700 !important;
+                letter-spacing: 1.5px !important;
+                text-transform: uppercase !important;
+                color: #f8fafc !important;
+            }}
+
+            /* Основной текст */
+            div, p, span, small {{
+                font-family: 'Montserrat', sans-serif !important;
+            }}
+
             .custom-metric-box {{
-                background: rgba(15, 23, 42, 0.75) !important;
-                border: 1px solid rgba(255, 255, 255, 0.18) !important;
-                border-radius: 14px !important;
-                padding: 18px !important;
+                background: rgba(15, 23, 42, 0.65) !important;
+                border: 1px solid rgba(255, 255, 255, 0.2) !important;
+                border-radius: 15px !important;
+                padding: 20px !important;
                 color: #ffffff !important;
                 backdrop-filter: blur(8px);
-                box-shadow: 0 8px 30px 0 rgba(0, 0, 0, 0.4);
+                box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
             }}
             .widget-title {{
+                font-family: 'Unbounded', sans-serif !important;
                 color: #38bdf8 !important;
                 font-size: 1.15em !important;
-                font-weight: 800 !important;
-                margin-bottom: 10px !important;
-                letter-spacing: 1px;
+                font-weight: 700 !important;
+                margin-bottom: 12px !important;
             }}
             p, span, label, div {{
                 color: #f1f5f9;
             }}
+            span[style*="color:#00d4ff"] {{
+                color: #38bdf8 !important;
+                text-shadow: 0 0 10px rgba(56, 189, 248, 0.5);
+            }}
+            
+            div[data-baseweb="input"] > div, div[data-baseweb="select"] > div {{
+                background-color: #1e293b !important;
+                border-color: #334155 !important;
+                color: #f1f5f9 !important;
+            }}
+            div[data-baseweb="input"] input {{
+                color: #f1f5f9 !important;
+                -webkit-text-fill-color: #f1f5f9 !important;
+            }}
+            div[data-baseweb="popover"], div[data-baseweb="menu"], div[data-baseweb="calendar"], ul[role="listbox"] {{
+                background-color: #1e293b !important;
+                border: 1px solid #334155 !important;
+            }}
+            
             .stButton > button {{
                 width: 100% !important;
-                background: linear-gradient(135deg, rgba(30, 41, 59, 0.9), rgba(15, 23, 42, 0.95)) !important;
+                background: linear-gradient(135deg, rgba(30, 41, 59, 0.8), rgba(15, 23, 42, 0.9)) !important;
                 color: #38bdf8 !important;
-                border: 1px solid rgba(56, 189, 248, 0.45) !important;
+                border: 1px solid rgba(56, 189, 248, 0.4) !important;
                 border-radius: 10px !important;
                 padding: 12px 20px !important;
-                font-weight: 700 !important;
+                font-weight: 600 !important;
                 backdrop-filter: blur(8px) !important;
                 transition: all 0.3s ease-in-out !important;
+                box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3) !important;
             }}
             .stButton > button:hover {{
                 background: linear-gradient(135deg, rgba(56, 189, 248, 0.25), rgba(30, 41, 59, 0.9)) !important;
@@ -656,7 +695,7 @@ def scan_gandanta_range(start_dt, end_dt, step_hours=1):
 st.markdown("""
 <div class="header-box">
     <div class="main-title">JULIA ASSISTANT</div>
-    <div class="sub-title">XAUUSD QUANTUM ASTRO-CENTER</div>
+    <div class="sub-title">ASTRO COORDINATION CENTER</div>
 </div>
 """, unsafe_allow_html=True)
 
@@ -677,38 +716,33 @@ with t1:
         mins_rem = rem_min % 60
         nak_change_str = f"<b>{next_nak['dt_local'].strftime('%d.%m %H:%M')} МСК</b> (через {hours_rem} ч {mins_rem} мин) ➔ <b style='color:#38bdf8;'>{next_nak['next_nak']}</b> (Упр: {next_nak['next_lord']})"
 
-    altar_html = f"""
-    <div class="custom-metric-box" style="margin-bottom:20px;">
-        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;">
-            <div>
-                <div style="font-size: 3.8em; line-height:1;">{l['phase_icon']}</div>
-                <div style="font-size: 2em; font-weight: bold; margin-top:5px;">{l['tithi']} лунные сутки</div>
-                <div style="color: #94a3b8; font-size:0.95em;">Освещенность: <b style="color:#ffffff;">{int(l['illum'])}%</b></div>
-            </div>
-            <div style="text-align: right;">
-                <div style="font-size: 1.8em; font-weight: bold;">{l['sign']}</div>
-                <div style="color: #38bdf8; font-size:1.6em; font-weight:bold;">{l['nak']}</div>
-                <div style="color: #f59e0b; font-weight:600; font-size:0.95em; margin-top:4px;">{l['nak_profile']['type']}</div>
-            </div>
-        </div>
-        
-        <div style="margin-top:15px; padding:12px; background:rgba(56, 189, 248, 0.08); border-left:4px solid #38bdf8; border-radius:6px;">
-            <div style="font-size:0.9em; color:#cbd5e1;"><b>Поведение XAUUSD:</b> {l['nak_profile']['behavior']}</div>
-        </div>
-
-        <div style="margin-top:15px; padding:12px; background:rgba(15, 23, 42, 0.9); border:1px solid rgba(255, 255, 255, 0.1); border-radius:8px;">
-            <div style="font-size:0.85em; color:#94a3b8; text-transform:uppercase; letter-spacing:1px;">⏳ Следующая ингрессия накшатры:</div>
-            <div style="font-size:1.05em; color:#f1f5f9; margin-top:4px;">{nak_change_str}</div>
-            <div style="font-size:0.85em; color:#94a3b8; margin-top:2px;">Характер следующей накшатры: <span style="color:#f59e0b;">{next_nak['profile']['type'] if next_nak else '-'}</span> — {next_nak['profile']['behavior'] if next_nak else '-'}</div>
-        </div>
-
-        <div style="display: flex; justify-content: space-between; font-size: 1.1em; margin-top: 20px; border-top: 1px solid rgba(255,255,255,0.1); padding-top:15px;">
-            <div>🌕 <b>Полнолуние:</b> {l['full_dt'].strftime('%d.%m %H:%M')}</div>
-            <div style="text-align: right;">🌑 <b>Новолуние:</b> {l['new_dt'].strftime('%d.%m %H:%M')}</div>
-        </div>
-    </div>
-    """
-    st.markdown(altar_html, unsafe_allow_html=True)
+    altar_html = f"""<div class="custom-metric-box" style="margin-bottom:20px;">
+<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;">
+<div>
+<div style="font-size: 3.8em; line-height:1;">{l['phase_icon']}</div>
+<div style="font-size: 2em; font-weight: bold; margin-top:5px;">{l['tithi']} лунные сутки</div>
+<div style="color: #94a3b8; font-size:0.95em;">Освещенность: <b style="color:#ffffff;">{int(l['illum'])}%</b></div>
+</div>
+<div style="text-align: right;">
+<div style="font-size: 1.8em; font-weight: bold;">{l['sign']}</div>
+<div style="color: #38bdf8; font-size:1.6em; font-weight:bold;">{l['nak']}</div>
+<div style="color: #f59e0b; font-weight:600; font-size:0.95em; margin-top:4px;">{l['nak_profile']['type']}</div>
+</div>
+</div>
+<div style="margin-top:15px; padding:12px; background:rgba(56, 189, 248, 0.08); border-left:4px solid #38bdf8; border-radius:6px;">
+<div style="font-size:0.9em; color:#cbd5e1;"><b>Поведение XAUUSD:</b> {l['nak_profile']['behavior']}</div>
+</div>
+<div style="margin-top:15px; padding:12px; background:rgba(15, 23, 42, 0.9); border:1px solid rgba(255, 255, 255, 0.1); border-radius:8px;">
+<div style="font-size:0.85em; color:#94a3b8; text-transform:uppercase; letter-spacing:1px;">⏳ Следующая ингрессия накшатры:</div>
+<div style="font-size:1.05em; color:#f1f5f9; margin-top:4px;">{nak_change_str}</div>
+<div style="font-size:0.85em; color:#94a3b8; margin-top:2px;">Характер следующей накшатры: <span style="color:#f59e0b;">{next_nak['profile']['type'] if next_nak else '-'}</span> — {next_nak['profile']['behavior'] if next_nak else '-'}</div>
+</div>
+<div style="display: flex; justify-content: space-between; font-size: 1.1em; margin-top: 20px; border-top: 1px solid rgba(255,255,255,0.1); padding-top:15px;">
+<div>🌕 <b>Полнолуние:</b> {l['full_dt'].strftime('%d.%m %H:%M')}</div>
+<div style="text-align: right;">🌑 <b>Новолуние:</b> {l['new_dt'].strftime('%d.%m %H:%M')}</div>
+</div>
+</div>"""
+    st.markdown(altar_html.replace('\n', ''), unsafe_allow_html=True)
 
     # Взаимное положение АК и AmK прямо сейчас
     ak_now = df_n.iloc[0]
