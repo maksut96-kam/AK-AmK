@@ -322,27 +322,35 @@ def check_gandanta(lon):
     return False
 
 def get_planet_speed_data(t_ut, obj_id, flags):
-    pos, _ = swe.calc_ut(t_ut, obj_id, flags)
+    # Гарантируем наличие флага скорости
+    flags_with_speed = flags | swe.FLG_SPEED
+    pos, _ = swe.calc_ut(t_ut, obj_id, flags_with_speed)
     lon = pos[0]
-    speed = pos[3]  # градусы в сутки
+    speed = pos[3]  # реальная скорость в градусах/сутки
     
-    # Строгие астрономические пороги истинной остановки (планета почти не сдвигается за сутки)
+    # Солнце и Луна никогда не бывают ретроградными или стационарными
+    if obj_id in [swe.SUN, swe.MOON]:
+        st_code = "D"
+        st_label = "Директ"
+        st_badge = "<span style='background:#10b981; color:white; padding:1px 6px; border-radius:3px; font-size:0.75em; font-weight:bold;'>▶️ ДИРЕКТ</span>"
+        return lon, speed, st_code, st_label, st_badge
+
+    # Пороги истинного стационара (остановка в пределах менее 1 суток до разворота)
     thresholds = {
-        swe.MERCURY: 0.02,
-        swe.VENUS: 0.015,
-        swe.MARS: 0.012,
-        swe.JUPITER: 0.005,
+        swe.MERCURY: 0.015,
+        swe.VENUS: 0.010,
+        swe.MARS: 0.008,
+        swe.JUPITER: 0.004,
         swe.SATURN: 0.003
     }
-    th = thresholds.get(obj_id, 0.005)
-    
+    th = thresholds.get(obj_id, 0.004)
     is_stationary = abs(speed) <= th
     
     if speed < 0:
         if is_stationary:
             st_code = "SR"
             st_label = "Стационар (Ретро)"
-            st_badge = "<span style='background:#f59e0b; color:black; padding:1px 6px; border-radius:3px; font-size:0.75em; font-weight:bold;'>⏸️ РЕТРО-СТАЦИОНАР</span>"
+            st_badge = "<span style='background:#f59e0b; color:black; padding:1px 6px; border-radius:3px; font-size:0.75em; font-weight:bold;'>⏸️ СТАЦИОНАР (R)</span>"
         else:
             st_code = "R"
             st_label = "Ретро"
@@ -351,7 +359,7 @@ def get_planet_speed_data(t_ut, obj_id, flags):
         if is_stationary:
             st_code = "SD"
             st_label = "Стационар (Директ)"
-            st_badge = "<span style='background:#f59e0b; color:black; padding:1px 6px; border-radius:3px; font-size:0.75em; font-weight:bold;'>⏸️ ДИРЕКТ-СТАЦИОНАР</span>"
+            st_badge = "<span style='background:#f59e0b; color:black; padding:1px 6px; border-radius:3px; font-size:0.75em; font-weight:bold;'>⏸️ СТАЦИОНАР (D)</span>"
         else:
             st_code = "D"
             st_label = "Директ"
@@ -432,7 +440,7 @@ def get_next_nakshatra_transition(start_dt, max_hours=36):
 
 def get_planet_data(t):
     swe.set_sid_mode(swe.SIDM_LAHIRI)
-    flags = swe.FLG_SIDEREAL | swe.FLG_SWIEPH
+    flags = swe.FLG_SIDEREAL | swe.FLG_SWIEPH | swe.FLG_SPEED
     
     p_map = {
         'Sun': swe.SUN, 
