@@ -323,6 +323,248 @@ STATIONARY_THRESHOLDS = {
 }
 
 # ============================================================
+# 🪐 СЛОЙ ПЛАНЕТ ЮЛИ (XAUUSD) + НАВАМША (D9) + БРИФИНГ 4 ШАГА
+# ============================================================
+PLANET_XAU_PROFILES = {
+    "Sun": {
+        "ru_name": "Солнце",
+        "function": "Системный вектор USD и статус актива. Задаёт «официальную» линию рынка и уважение к старшим уровням.",
+        "candles_liq": "Широкие, уверенные направленные свечи в ключевые сессии (Лондон / Нью-Йорк).",
+        "d9_weakness": "Утрата лидерства тренда: уровень выглядит сильным на старшем ТФ, но не удерживает пробой."
+    },
+    "Moon": {
+        "ru_name": "Луна",
+        "function": "Поток розничной и краткосрочной ликвидности, смена настроений, реакция на заголовки.",
+        "candles_liq": "Быстрые эмоциональные волны, чувствительность к смене торговых сессий.",
+        "d9_weakness": "Резкая смена сентимента, «пустые» панические проливы и быстрые V-образные выкупы."
+    },
+    "Mars": {
+        "ru_name": "Марс",
+        "function": "Агрессивный маркет-ордер, пробойный импульс, защита и атака экстремумов.",
+        "candles_liq": "Длинные импульсные тела свечей, резкий снос стопов, минимальные паузы.",
+        "d9_weakness": "Фальстарт: агрессивный выстрел захлёбывается в лимитной стене и резко вкатывает обратно."
+    },
+    "Mercury": {
+        "ru_name": "Меркурий",
+        "function": "Внутридневная спекуляция, скальпинг, арбитраж, реакция на макростатистику и словесные интервенции.",
+        "candles_liq": "Рваная двусторонняя амплитуда, быстрые переключения, частые ретесты мелких уровней.",
+        "d9_weakness": "Информационный шум и «пила»: множество ложных технических сигналов без развития тренда."
+    },
+    "Jupiter": {
+        "ru_name": "Юпитер",
+        "function": "Природный драйвер золота (XAU): институциональный спрос, расширение диапазона, аппетит к масштабу.",
+        "candles_liq": "Плавный, объёмный тренд с последовательным обновлением диапазона.",
+        "d9_weakness": "Перегрев ожиданий: цена уходит слишком далеко от справедливой стоимости и резко сдувается."
+    },
+    "Venus": {
+        "ru_name": "Венера",
+        "function": "Баланс, ликвидность, техническая «красота» паттернов, приток капитала в комфортные зоны.",
+        "candles_liq": "Ровные каналы, аккуратные откаты к уровням, плавное перераспределение объёма.",
+        "d9_weakness": "Обманчивый комфорт: идеальная графическая фигура ломается из-за недооценки риска."
+    },
+    "Saturn": {
+        "ru_name": "Сатурн",
+        "function": "Давление, сжатие диапазона, длительное накопление/распределение, жёсткая дисциплина структуры.",
+        "candles_liq": "Медленные, тяжёлые движения, долгие проторговки, упорное выдавливание цены.",
+        "d9_weakness": "Вязкий тупик: затяжное изматывание позиций и болезненные ложные выходы из узкого флэта."
+    },
+    "Rahu": {
+        "ru_name": "Раху (фильтр искажений)",
+        "function": "Аномальная волатильность, алгоритмический дисбаланс, перекос позиционирования толпы.",
+        "candles_liq": "Шпильки, разрывы ликвидности, вынос «очевидных» уровней против консенсуса.",
+        "d9_weakness": "Оценивается по диспозитору в D9: чем слабее управитель знака Раху в D9, тем хаотичнее и глубже выносы стопов."
+    }
+}
+
+ZODIAC_SIGN_LORDS = [
+    "Mars", "Venus", "Mercury", "Moon", "Sun", "Mercury",
+    "Venus", "Mars", "Jupiter", "Saturn", "Saturn", "Jupiter"
+]
+
+# Глубокий ритм/механика накшатр для сверки связки АК (вектор) + AmK (механизм реализации)
+NAKSHATRA_RHYTHM_MAP = {
+    "Ашвини": ("impulse", "быстрый прорывной старт"),
+    "Бхарани": ("pressure", "давление и зачистка экстремумов"),
+    "Криттика": ("impulse", "острый пробойный импульс"),
+    "Рохини": ("structure", "устойчивый набор позиции"),
+    "Мригашира": ("tactical", "поисковый тест границ диапазона"),
+    "Ардра": ("distortion", "штормовая волатильность и сквизы"),
+    "Пунарвасу": ("tactical", "возврат к балансу и ретест"),
+    "Пушья": ("structure", "институциональное удержание структуры"),
+    "Ашлеша": ("distortion", "манипулятивные ловушки и ложные выносы"),
+    "Магха": ("impulse", "масштабный объёмный импульс"),
+    "Пурва-Пхалгуни": ("tactical", "фиксация и коррекционный откат"),
+    "Уттара-Пхалгуни": ("structure", "структурный трендовый ход"),
+    "Хаста": ("tactical", "быстрая внутридневная перестройка"),
+    "Читра": ("tactical", "точная отработка уровней и ретестов"),
+    "Свати": ("distortion", "расширение диапазона и смена ветра"),
+    "Вишакха": ("impulse", "целевой пробой к магниту ликвидности"),
+    "Анурадха": ("structure", "плавный управляемый канал"),
+    "Джьешта": ("distortion", "кульминация и проверка стопов перед разворотом"),
+    "Мула": ("distortion", "глубинный слом структуры"),
+    "Пурва-Ашадха": ("impulse", "волновой разгон объёма"),
+    "Уттара-Ашадха": ("structure", "закрепление за ключевым уровнем"),
+    "Шравана": ("tactical", "чувствительность к макрофону и заголовкам"),
+    "Дханишта": ("impulse", "ритмичный направленный импульс"),
+    "Шатабхиша": ("distortion", "скрытые ордера и аномальные остановки"),
+    "Пурва-Бхадрапада": ("distortion", "резкий выброс волатильности"),
+    "Уттара-Бхадрапада": ("structure", "глубинная ликвидность и вязкая защита уровней"),
+    "Ревати": ("tactical", "затухание цикла и переход в рендж")
+}
+
+def get_d9_info(lon):
+    """Переводит сидерическую долготу (0..360) в знак Навамши (D9) и находит диспозитора знака в D9."""
+    lon_norm = lon % 360.0
+    nav_total = int((lon_norm * 9.0) / 30.0)
+    d9_sign_idx = nav_total % 12
+    pada = (nav_total % 4) + 1
+    d9_sign = ZODIAC_SIGNS[d9_sign_idx]
+    d9_lord = ZODIAC_SIGN_LORDS[d9_sign_idx]
+    return {
+        "nav_total": nav_total,
+        "d9_sign_idx": d9_sign_idx,
+        "d9_sign": d9_sign,
+        "d9_lord": d9_lord,
+        "pada": pada
+    }
+
+def evaluate_d9_layer(df_planets, ak_name, amk_name):
+    """Анализирует D9: положение АК/AmK в D9, узлы АК+Раху / Луна+Раху в одном знаке D9 и диспозитора Раху."""
+    d9_map = {}
+    for _, row in df_planets.iterrows():
+        d9_map[row["Planet"]] = get_d9_info(row["Lon"])
+
+    ak_d9 = d9_map.get(ak_name, {})
+    amk_d9 = d9_map.get(amk_name, {})
+    moon_d9 = d9_map.get("Moon", {})
+    rahu_d9 = d9_map.get("Rahu", {})
+
+    rahu_d9_lord = rahu_d9.get("d9_lord", "-")
+    rahu_lord_d9_info = d9_map.get(rahu_d9_lord, {})
+
+    ak_rahu_same_d9 = (ak_d9.get("d9_sign_idx") == rahu_d9.get("d9_sign_idx"))
+    moon_rahu_same_d9 = (moon_d9.get("d9_sign_idx") == rahu_d9.get("d9_sign_idx"))
+
+    return {
+        "d9_map": d9_map,
+        "ak_d9": ak_d9,
+        "amk_d9": amk_d9,
+        "moon_d9": moon_d9,
+        "rahu_d9": rahu_d9,
+        "rahu_d9_lord": rahu_d9_lord,
+        "rahu_lord_d9_info": rahu_lord_d9_info,
+        "ak_rahu_same_d9": ak_rahu_same_d9,
+        "moon_rahu_same_d9": moon_rahu_same_d9
+    }
+
+def build_xau_briefing_4steps(df_planets, ak_row, amk_row, rel_info, is_parivartana=False, is_yuddha=False, dyn_info=None):
+    """Собирает брифинг по 4 шагам Юли (D1 + D9) с углублённой сверкой АК+AmK и практическими правилами."""
+    d9_res = evaluate_d9_layer(df_planets, ak_row["Planet"], amk_row["Planet"])
+    ak_prof = PLANET_XAU_PROFILES.get(ak_row["Planet"], {})
+    amk_prof = PLANET_XAU_PROFILES.get(amk_row["Planet"], {})
+    rahu_prof = PLANET_XAU_PROFILES.get("Rahu", {})
+
+    n_deg = 360.0 / 27.0
+    nak_ak = NAKSHATRAS[int(ak_row["Lon"] / n_deg) % 27]
+    pada_ak = int((ak_row["Lon"] % n_deg) / (n_deg / 4.0)) + 1
+    nak_amk = NAKSHATRAS[int(amk_row["Lon"] / n_deg) % 27]
+    pada_amk = int((amk_row["Lon"] % n_deg) / (n_deg / 4.0)) + 1
+
+    ak_rhythm, ak_rhythm_desc = NAKSHATRA_RHYTHM_MAP.get(nak_ak, ("structure", "базовый ритм"))
+    amk_rhythm, amk_rhythm_desc = NAKSHATRA_RHYTHM_MAP.get(nak_amk, ("structure", "базовый ритм"))
+
+    # Шаг 1: Чистота сигнала АК (D1 -> D9)
+    step1 = (
+        f"АК {ak_prof.get('ru_name', ak_row['Planet'])} в {nak_ak} (пада {pada_ak}) → "
+        f"в D9 знак {d9_res['ak_d9'].get('d9_sign', '-')} (диспозитор в D9: {d9_res['ak_d9'].get('d9_lord', '-')}). "
+        f"Функция: {ak_prof.get('function', '')}"
+    )
+
+    # Шаг 2: Углублённая сверка связки АК (вектор) + AmK (механизм реализации) + Самбандха / скорости
+    rel_key = rel_info.get("key", "")
+    has_friction = (
+        is_yuddha
+        or rel_key in ["6/8", "2/12", "1/7"]
+        or (ak_rhythm == "impulse" and amk_rhythm in ["distortion", "pressure"])
+        or amk_row.get("SpeedCode") in ["R", "SR", "SD"]
+        or (dyn_info and dyn_info.get("code") in ["HEAD_ON", "EXHAUSTION"])
+    )
+
+    if is_parivartana and not has_friction:
+        step2 = (
+            f"Согласованная связка с Карака-Паривартханой: вектор АК ({nak_ak} — {ak_rhythm_desc}) "
+            f"поддержан ресурсом AmK ({amk_prof.get('ru_name', amk_row['Planet'])} в {nak_amk} — {amk_rhythm_desc})."
+        )
+        entry_cond = "Вход по тренду на пробое с подтверждением или на первом аккуратном откате"
+    elif has_friction:
+        step2 = (
+            f"Двухфазный сценарий АК ({nak_ak}: {ak_rhythm_desc}) ↔ AmK ({nak_amk}: {amk_rhythm_desc}, {rel_info.get('title', '')}): "
+            f"между вектором и механизмом исполнения есть трение — первый импульс часто проверяет ликвидность/стопы перед основным ходом."
+        )
+        entry_cond = "Ретест уровня или работа после снятия стопов (не входить в догонку на первой свече)"
+    else:
+        step2 = (
+            f"Рабочая связка АК ({nak_ak} — {ak_rhythm_desc}) + AmK ({nak_amk} — {amk_rhythm_desc}) через {rel_info.get('title', '')}: "
+            f"реализация поддерживает основной вектор при подтверждении объёмом сессии."
+        )
+        entry_cond = "Подтверждённый импульс / ретест после закрепления за уровнем"
+
+    # Шаг 3: Скрытые узлы в D9 + диспозитор Раху в D9
+    d9_notes = []
+    if d9_res["ak_rahu_same_d9"]:
+        d9_notes.append(f"Узел в D9: АК + Раху в одном знаке ({d9_res['rahu_d9'].get('d9_sign')}) — повышенный риск резких выносов и искажений")
+    if d9_res["moon_rahu_same_d9"]:
+        d9_notes.append(f"Узел в D9: Луна + Раху в одном знаке ({d9_res['rahu_d9'].get('d9_sign')}) — повышенный риск эмоциональных проливов и шпилек")
+
+    disp_lord = d9_res["rahu_d9_lord"]
+    disp_lord_ru = PLANET_XAU_PROFILES.get(disp_lord, {}).get("ru_name", disp_lord)
+    disp_sign = d9_res["rahu_lord_d9_info"].get("d9_sign", "-")
+    step3 = (
+        f"Раху в D9: {d9_res['rahu_d9'].get('d9_sign', '-')} (диспозитор в D9: {disp_lord_ru}, сам в D9 в знаке {disp_sign}). "
+        + (" | ".join(d9_notes) if d9_notes else "Прямого совпадения АК/Луны с Раху в одном знаке D9 нет — проверять уровни в штатном режиме.")
+    )
+
+    # Шаг 4: Итог в 3 строки + практическое правило по кинематике/стационару
+    practical_rule = ""
+    if dyn_info:
+        if dyn_info.get("code") == "HEAD_ON":
+            practical_rule = "Таран/сквиз: не входить по рынку на 1-й свече пробоя; ждать закрытия H1 и реакции на снятие ликвидности."
+        elif dyn_info.get("code") == "EXHAUSTION":
+            practical_rule = "Сдача статуса/затухание: не ждать тренда по инерции, фиксировать часть прибыли ближе к целям, работать от границ диапазона."
+        else:
+            practical_rule = "Директный ход: работать по подтверждённому импульсу с опорой на структуру сессии."
+
+    if ak_row.get("SpeedCode") in ["SR", "SD"] or amk_row.get("SpeedCode") in ["SR", "SD"]:
+        practical_rule += " Стационар (S): использовать только рядом с сильным уровнем/экстремумом после слома микроструктуры."
+
+    if d9_res["ak_rahu_same_d9"] or d9_res["moon_rahu_same_d9"] or is_yuddha:
+        regime = f"Сбор стопов / повышенная волатильность (АК: {ak_prof.get('ru_name', ak_row['Planet'])})"
+        mistake = f"Торопиться со входом в узел D9 ({', '.join(d9_notes) if d9_notes else 'Karaka Yuddha'}) при диспозиторе Раху {disp_lord_ru}"
+    elif has_friction:
+        regime = f"Двухфазный диапазон / ретест (АК: {ak_prof.get('ru_name', ak_row['Planet'])} ↔ AmK: {amk_prof.get('ru_name', amk_row['Planet'])})"
+        mistake = f"Гнаться за первым пробоем в {nak_ak}, игнорируя трение с AmK ({nak_amk}) и риск слабости в D9"
+    else:
+        regime = f"Направленный структурный тренд (АК: {ak_prof.get('ru_name', ak_row['Planet'])})"
+        mistake = f"Игнорировать риск слабости в D9: {ak_prof.get('d9_weakness', rahu_prof.get('d9_weakness', ''))}"
+
+    return {
+        "d9_res": d9_res,
+        "nak_ak": nak_ak,
+        "pada_ak": pada_ak,
+        "nak_amk": nak_amk,
+        "pada_amk": pada_amk,
+        "step1": step1,
+        "step2": step2,
+        "step3": step3,
+        "practical_rule": practical_rule,
+        "three_lines": {
+            "regime": regime,
+            "entry": entry_cond,
+            "mistake": mistake
+        }
+    }
+
+# ============================================================
 # ⛔ БЛОК 2: ЯДРО РАСЧЕТОВ
 # ============================================================
 def get_dynamic_ayanamsa(t):
@@ -949,6 +1191,37 @@ with t1:
 </div>"""
     st.markdown(sambandha_html.replace('\n', ''), unsafe_allow_html=True)
 
+    # Брифинг Юли (D1 + D9 за 4 шага -> 3 строки для трейдера)
+    rots_for_ai = find_rotations(now_u)
+    dyn_now_proxy = classify_rotation_dynamics(ak_now['Planet'], ak_now['Speed'], amk_now['Planet'], amk_now['Speed'])
+    brief_now = build_xau_briefing_4steps(df_n, ak_now, amk_now, rel_now, is_parivartana_now, is_yuddha_now, dyn_now_proxy)
+    b3 = brief_now['three_lines']
+    d9_now = brief_now['d9_res']
+
+    brief_card_html = f"""<div class="custom-metric-box" style="border-left:5px solid #10b981; margin-bottom:14px;">
+<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; margin-bottom:8px;">
+<div class="widget-title" style="margin:0; color:#10b981 !important;">🧭 XAUUSD БРИФИНГ (D1 + D9 • МЕТОДИКА ЮЛИ)</div>
+<span style="color:#94a3b8; font-size:0.85em; font-weight:600;">D9 АК: <b style="color:#38bdf8;">{d9_now['ak_d9'].get('d9_sign','-')}</b> | D9 AmK: <b style="color:#38bdf8;">{d9_now['amk_d9'].get('d9_sign','-')}</b> | D9 Раху: <b style="color:#fca5a5;">{d9_now['rahu_d9'].get('d9_sign','-')}</b> (дисп. {d9_now['rahu_d9_lord']})</span>
+</div>
+<div style="font-size:0.95em; line-height:1.55; color:#f1f5f9;">
+<div><b>1. Режим движения:</b> {b3['regime']}</div>
+<div><b>2. Условие входа:</b> {b3['entry']}</div>
+<div><b>3. Главная ошибка периода:</b> <span style="color:#fca5a5;">{b3['mistake']}</span></div>
+</div>
+<div style="margin-top:10px; padding:8px 12px; background:rgba(255,255,255,0.05); border-left:3px solid #f59e0b; border-radius:6px; font-size:0.86em; color:#cbd5e1;">
+<b>Практическое правило:</b> {brief_now['practical_rule']}
+</div>
+</div>"""
+    st.markdown(brief_card_html.replace('\n', ''), unsafe_allow_html=True)
+
+    with st.expander("🔍 Разбор 4 шагов брифинга (D1 → D9, связка АК+AmK, узлы D9 и профили планет)"):
+        st.markdown(f"""
+* **Шаг 1 (Чистота сигнала АК D1 → D9):** {brief_now['step1']}
+* **Шаг 2 (Сверка связки АК + AmK):** {brief_now['step2']}
+* **Шаг 3 (Скрытые узлы в D9 и диспозитор Раху):** {brief_now['step3']}
+* **Шаг 4 (Сводка в 3 строки):** Режим — *{b3['regime']}* | Вход — *{b3['entry']}* | Ошибка — *{b3['mistake']}*
+        """)
+
     # Блок Gemini AI анализа
     GOOGLE_API_KEY = st.secrets.get("GOOGLE_API_KEY", "")
     rots_for_ai = find_rotations(now_u)
@@ -1060,9 +1333,18 @@ with t1:
 
 with t2:
     st.subheader("⚙️ Сетка планирования ротаций и XAUUSD-диагностика")
-    cx, cy = st.columns(2)
+    cx, cy, cz = st.columns([1, 1, 1.3])
     with cx: ds = st.date_input("Начало", datetime.now()); ts_i = st.time_input("Старт", time(0, 0))
     with cy: de = st.date_input("Конец", datetime.now() + timedelta(days=2)); te_i = st.time_input("Финиш", time(23, 59))
+    with cz:
+        print_variant = st.selectbox(
+            "🖨️ Формат печатной версии (PDF / А4 Альбом)",
+            [
+                "Вид 1: Рабочие карточки ротаций + 3 строки брифинга (Рекомендуемый)",
+                "Вид 2: Укрупнённая сетка ротаций + сквозной брифинг и заметки",
+                "Вид 3: Двухстраничный Battle-Plan (сначала торги, в конце приложения)"
+            ]
+        )
     
     if st.button("🚀 ПОСТРОИТЬ ТАБЛИЦУ РОТАЦИЙ И СГЕНЕРИРОВАТЬ ОТЧЕТ"):
         status_text = st.empty()
@@ -1116,6 +1398,7 @@ with t2:
                 if is_yud:
                     yud_html = f"""<div style="margin-top:4px; padding:3px 5px; background:rgba(239,68,68,0.2); border-left:3px solid #ef4444; border-radius:3px;"><span style="background:#ef4444; color:#fff; padding:1px 4px; border-radius:3px; font-weight:800; font-size:0.74em;">⚔️ KARAKA YUDDHA (Δ {deg_to_dms(yud_diff)})</span><br><span class="vec-desc" style="font-size:0.78em; color:#fca5a5;">Пилообразная волатильность с выносом стопов в обе стороны.</span></div>"""
 
+                brief_step = build_xau_briefing_4steps(df_ev, ak_p, amk_p, rel_info, is_pari, is_yud, dyn_info)
                 rel_block = f"""<div style="font-size:0.86em; line-height:1.28;"><span style="background:#7c3aed; color:white; padding:2px 5px; border-radius:4px; font-weight:bold; font-size:0.78em;">{rel_info['badge']}</span> <b class="vec-title" style="color:#f1f5f9;">{rel_info['title']}</b><br><span class="vec-desc" style="color:#cbd5e1; font-size:0.82em;">{rel_info['market']}</span>{pari_html}{yud_html}</div>"""
                 
                 results.append({
@@ -1128,6 +1411,8 @@ with t2:
                     "🐉 Раху": format_cell(rahu),
                     "_is_transition": is_transition,
                     "_dyn_info": dyn_info,
+                    "_briefing": brief_step,
+                    "_dt_str": f"{local_dt.strftime('%d.%m.%Y')} ({days_ru[local_dt.weekday()]}) • {local_dt.strftime('%H:%M')} МСК",
                     "_prev_ak_name": prev_ak_row['Planet'] if prev_ak_row is not None else "",
                     "_raw_ak_planet": ak_p['Planet'],
                     "_raw_ak_lon": ak_p['Lon'],
@@ -1157,37 +1442,87 @@ with t2:
         st.session_state['stat_timeline'] = stat_timeline
 
         if results:
-            # Формируем HTML-таблицу с межстрочными баннерами (colspan="7") и полями для заметок
             screen_rows = ""
-            print_rows = ""
+            print_v2_rows = ""
+            print_v1_cards = ""
+            print_v3_cards = ""
+
             for r in results:
                 dyn = r['_dyn_info']
+                br = r['_briefing']
+                b3 = br['three_lines']
+                d9_i = br['d9_res']
+
+                # 1. Экранная таблица (веб-версия)
                 if r['_is_transition']:
-                    screen_rows += f"""<tr style="background:{dyn['bg_rgba']}; border-left:4px solid {dyn['color']};"><td colspan="7" style="padding:10px; font-size:0.86rem; color:#f8fafc;"><b style="color:{dyn['color']};">{dyn['badge']}</b> | <b>Точка ротации ({r['_prev_ak_name']} ➔ {r['_raw_ak_planet']}):</b> практически всегда происходит кульминация объема: срыв локального диапазона, ложный вынос ликвидности или разворот внутридневного тренда.<br><span style="color:#cbd5e1; font-size:0.82rem;"><b>Механика:</b> {dyn['title']} — {dyn['desc']}</span></td></tr>"""
-                    print_rows += f"""<tr class="banner-row" style="background:{dyn['print_bg']}; border-left:4px solid {dyn['print_color']};"><td colspan="7" style="padding:6px 8px; font-size:9.5px; color:#0f172a;"><b style="color:{dyn['print_color']};">{dyn['badge']}</b> | <b>Точка ротации ({r['_prev_ak_name']} ➔ {r['_raw_ak_planet']}):</b> практически всегда происходит кульминация объема: срыв локального диапазона, ложный вынос ликвидности или разворот внутридневного тренда.<br><span style="color:#1e293b;"><b>Механика:</b> {dyn['title']} — {dyn['desc']}</span></td></tr>"""
+                    screen_rows += f"""<tr style="background:{dyn['bg_rgba']}; border-left:4px solid {dyn['color']};"><td colspan="7" style="padding:10px; font-size:0.86rem; color:#f8fafc;"><b style="color:{dyn['color']};">{dyn['badge']}</b> | <b>Точка ротации ({r['_prev_ak_name']} ➔ {r['_raw_ak_planet']}):</b> практически всегда происходит кульминация объема: срыв локального диапазона, ложный вынос ликвидности или разворот внутридневного тренда.<br><span style="color:#cbd5e1; font-size:0.82rem;"><b>Механика:</b> {dyn['title']} — {dyn['desc']}</span><br><span style="color:#6ee7b7; font-size:0.82rem;"><b>🧭 Брифинг (D1+D9):</b> <b>Режим:</b> {b3['regime']} | <b>Вход:</b> {b3['entry']} | <b>Ошибка:</b> {b3['mistake']}</span></td></tr>"""
                 else:
-                    screen_rows += f"""<tr style="background:rgba(56,189,248,0.10); border-left:4px solid #38bdf8;"><td colspan="7" style="padding:8px 10px; font-size:0.84rem; color:#f8fafc;"><b style="color:#38bdf8;">📍 СТАРТОВЫЙ СРЕЗ ПЕРИОДА</b> | Активная конфигурация на начало выбранного окна ({dyn['title']})</td></tr>"""
-                    print_rows += f"""<tr class="banner-row" style="background:#f0f9ff; border-left:4px solid #0369a1;"><td colspan="7" style="padding:5px 8px; font-size:9px; color:#0f172a;"><b style="color:#0369a1;">📍 СТАРТОВЫЙ СРЕЗ ПЕРИОДА</b> | Активная конфигурация на начало выбранного окна ({dyn['title']})</td></tr>"""
+                    screen_rows += f"""<tr style="background:rgba(56,189,248,0.10); border-left:4px solid #38bdf8;"><td colspan="7" style="padding:8px 10px; font-size:0.84rem; color:#f8fafc;"><b style="color:#38bdf8;">📍 СТАРТОВЫЙ СРЕЗ ПЕРИОДА</b> | {dyn['title']}<br><span style="color:#6ee7b7; font-size:0.82rem;"><b>🧭 Брифинг (D1+D9):</b> <b>Режим:</b> {b3['regime']} | <b>Вход:</b> {b3['entry']} | <b>Ошибка:</b> {b3['mistake']}</span></td></tr>"""
 
                 row_cells = f"""<td class="col-dt" style="width:78px; white-space:nowrap;">{r['⏱️ Дата / Время']}</td><td class="col-vec">{r['🎯 Вектор XAUUSD (АК ↔ AmK)']}</td><td>{r['💎 АК']}</td><td>{r['🥈 AmK']}</td><td>{r['☀️ Солнце']}</td><td>{r['🌙 Луна']}</td><td>{r['🐉 Раху']}</td>"""
                 screen_rows += f"""<tr style="border-bottom:1px solid rgba(255,255,255,0.12);">{row_cells}</tr>"""
-                print_rows += f"""<tr>{row_cells}</tr>"""
-                # Поле для рукописных заметок между ротациями (colspan="7")
-                print_rows += """<tr class="notes-row"><td colspan="7" style="height:36px; border-bottom:1px dashed #64748b; color:#64748b; font-size:8px; vertical-align:bottom; padding:3px 6px;">✍️ Заметки / Уровни XAUUSD:</td></tr>"""
+
+                # 2. Печать — Вид 2 (Укрупнённая таблица + сквозной брифинг Юли + заметки)
+                if r['_is_transition']:
+                    print_v2_rows += f"""<tr style="background:{dyn['print_bg']}; border-left:4px solid {dyn['print_color']};"><td colspan="7"><b style="color:{dyn['print_color']};">{dyn['badge']}</b> | <b>Точка ротации ({r['_prev_ak_name']} ➔ {r['_raw_ak_planet']}):</b> кульминация объема, срыв диапазона, ложный вынос ликвидности или разворот тренда. <b>Механика:</b> {dyn['title']}</td></tr>"""
+                else:
+                    print_v2_rows += f"""<tr style="background:#f0f9ff; border-left:4px solid #0369a1;"><td colspan="7"><b style="color:#0369a1;">📍 СТАРТОВЫЙ СРЕЗ ПЕРИОДА</b> | {dyn['title']}</td></tr>"""
+                print_v2_rows += f"""<tr>{row_cells}</tr>"""
+                print_v2_rows += f"""<tr style="background:#f8fafc;"><td colspan="7"><b>🧭 Брифинг (D1+D9):</b> <b>Режим:</b> {b3['regime']} &nbsp;|&nbsp; <b>Вход:</b> {b3['entry']} &nbsp;|&nbsp; <b>Ошибка:</b> {b3['mistake']} &nbsp;|&nbsp; <b>D9 Раху:</b> {d9_i['rahu_d9'].get('d9_sign','-')} (дисп. {d9_i['rahu_d9_lord']})</td></tr>"""
+                print_v2_rows += """<tr><td colspan="7" style="height:42px; border-bottom:1.5px dashed #475569; vertical-align:bottom;">✍️ Заметки / Уровни XAUUSD:</td></tr>"""
+
+                # 3. Печать — Вид 1 (Рабочие карточки ротаций + 3 строки брифинга)
+                rot_label = f"{dyn['badge']} ({r['_prev_ak_name']} ➔ {r['_raw_ak_planet']})" if r['_is_transition'] else "📍 СТАРТОВЫЙ СРЕЗ ПЕРИОДА"
+                print_v1_cards += f"""
+                <div class="v1-card">
+                    <div class="v1-top">
+                        <span>{r['_dt_str']} &nbsp;|&nbsp; {rot_label}</span>
+                        <span>D9 АК: {d9_i['ak_d9'].get('d9_sign','-')} • D9 AmK: {d9_i['amk_d9'].get('d9_sign','-')} • D9 Раху: {d9_i['rahu_d9'].get('d9_sign','-')} (дисп. {d9_i['rahu_d9_lord']})</span>
+                    </div>
+                    <div class="v1-grid">
+                        <div class="v1-left">
+                            <div style="margin-bottom:5px;">{r['🎯 Вектор XAUUSD (АК ↔ AmK)']}</div>
+                            <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:4px;">
+                                <div><b>АК:</b> {r['💎 АК']}</div>
+                                <div><b>AmK:</b> {r['🥈 AmK']}</div>
+                            </div>
+                            <div style="margin-top:4px;"><b>Раху:</b> {r['🐉 Раху']}</div>
+                        </div>
+                        <div class="v1-right">
+                            <div class="b-line"><b>1. Режим:</b> {b3['regime']}</div>
+                            <div class="b-line"><b>2. Вход:</b> {b3['entry']}</div>
+                            <div class="b-line"><b>3. Ошибка:</b> {b3['mistake']}</div>
+                            <div class="r-box"><b>Правило:</b> {br['practical_rule']}</div>
+                        </div>
+                    </div>
+                    <div class="note-box">✍️ Уровни XAUUSD / сессии / ручные пометки:</div>
+                </div>"""
+
+                # 4. Печать — Вид 3 (Двухстраничный Battle-Plan: крупные листы для торгов + приложения с новой страницы)
+                print_v3_cards += f"""
+                <div class="v3-card">
+                    <div class="v3-title">{r['_dt_str']} &nbsp;|&nbsp; {rot_label} &nbsp;|&nbsp; АК: {r['_raw_ak_planet']} → AmK: {r['_raw_amk_planet']} • D9 Раху: {d9_i['rahu_d9'].get('d9_sign','-')} (дисп. {d9_i['rahu_d9_lord']})</div>
+                    <div class="v3-3lines">
+                        <div><b>1. Режим движения:</b> {b3['regime']}</div>
+                        <div><b>2. Условие входа:</b> {b3['entry']}</div>
+                        <div><b>3. Главная ошибка периода:</b> {b3['mistake']}</div>
+                        <div style="margin-top:4px;"><b>Практическое правило:</b> {br['practical_rule']}</div>
+                    </div>
+                    <div class="v3-handwrite">✍️ Уровни XAUUSD / сессии / ручные пометки:</div>
+                </div>"""
 
             table_header = """<thead><tr><th style="width:78px;">⏱️ Дата / Время</th><th>🎯 Вектор XAUUSD (АК ↔ AmK)</th><th>💎 АК</th><th>🥈 AmK</th><th>☀️ Солнце</th><th>🌙 Луна</th><th>🐉 Раху</th></tr></thead>"""
             screen_table_html = f"""<table style="width:100%; border-collapse:collapse; background:rgba(15,23,42,0.45); backdrop-filter:blur(10px);">{table_header}<tbody>{screen_rows}</tbody></table>"""
-            print_table_html = f"""<table>{table_header}<tbody>{print_rows}</tbody></table>"""
+            print_v2_table_html = f"""<table>{table_header}<tbody>{print_v2_rows}</tbody></table>"""
 
             # Таблица стационарных планет в конце печатного отчёта
             stat_rows_html = ""
             if stat_timeline:
                 for st_item in stat_timeline:
-                    stat_rows_html += f"""<tr><td><b>{st_item['planet']}</b></td><td style="color:#92400e; font-weight:700;">{st_item['direction']}</td><td style="font-weight:700; color:#0369a1;">{st_item['start_local'].strftime('%d.%m.%Y %H:%M')}</td><td style="font-weight:700; color:#0369a1;">{st_item['end_local'].strftime('%d.%m.%Y %H:%M')}</td><td><b>{st_item['duration']}</b></td><td style="color:#991b1b; font-weight:600;">{st_item['comment']}</td></tr>"""
+                    stat_rows_html += f"""<tr><td><b>{st_item['planet']}</b></td><td style="color:#92400e; font-weight:700;">{st_item['direction']}</td><td style="font-weight:700; color:#0369a1;">{st_item['start_local'].strftime('%d.%m.%Y %H:%M')}</td><td style="font-weight:700; color:#0369a1;">{st_item['end_local'].strftime('%d.%m.%Y %H:%M')}</td><td><b>{st_item['duration']}</b></td><td style="color:#991b1b; font-weight:600;">{st_item['comment']} (использовать рядом с сильным уровнем после слома микроструктуры)</td></tr>"""
             else:
                 stat_rows_html = """<tr><td colspan="6" style="text-align:center; color:#475569;">В выбранном диапазоне стационарных точек планет не зафиксировано.</td></tr>"""
 
-            # Генерация таблицы накшатры для печати
             nak_rows_html = ""
             for item in nak_timeline:
                 nak_rows_html += f"""<tr><td style="font-weight:bold; color:#0369a1;">{item['dt'].strftime('%d.%m.%Y %H:%M')}</td><td><b>{item['nakshatra']}</b></td><td>{item['lord']}</td><td style="color:#92400e; font-weight:600;">{item['profile']['type']}</td><td>{item['profile']['behavior']}</td></tr>"""
@@ -1196,93 +1531,150 @@ with t2:
             for k, v in MUTUAL_RELATIONS_GUIDE.items():
                 guide_rel_rows_html += f"""<tr><td><b>{v['title']}</b></td><td style="font-weight:600; color:#3730a3;">{v['badge']}</td><td>{v['market']}</td></tr>"""
 
+            planets_yulia_rows_html = ""
+            for p_key, p_val in PLANET_XAU_PROFILES.items():
+                planets_yulia_rows_html += f"""<tr><td><b>{p_val['ru_name']}</b></td><td>{p_val['function']}</td><td>{p_val['candles_liq']}</td><td>{p_val['d9_weakness']}</td></tr>"""
+
+            appendices_html = f"""
+                <div class="section-break"></div>
+                <h3>⏸️ График стационарности планет за период</h3>
+                <table>
+                    <thead>
+                        <tr>
+                            <th style="width:16%;">Планета</th>
+                            <th style="width:18%;">Вектор разворота</th>
+                            <th style="width:15%;">Начало (МСК)</th>
+                            <th style="width:15%;">Окончание (МСК)</th>
+                            <th style="width:12%;">Длительность</th>
+                            <th style="width:24%;">Торговый комментарий</th>
+                        </tr>
+                    </thead>
+                    <tbody>{stat_rows_html}</tbody>
+                </table>
+
+                <h3>🌙 Хронология смены лунных накшатр и поведение Золота</h3>
+                <table>
+                    <thead>
+                        <tr>
+                            <th style="width:18%;">Дата и время ингрессии (МСК)</th>
+                            <th style="width:15%;">Накшатра Луны</th>
+                            <th style="width:12%;">Управитель</th>
+                            <th style="width:20%;">Тип движения</th>
+                            <th style="width:35%;">Паттерн поведения XAUUSD</th>
+                        </tr>
+                    </thead>
+                    <tbody>{nak_rows_html}</tbody>
+                </table>
+
+                <h3>🪐 Функциональный слой планет Юли (XAUUSD) и слабость в D9</h3>
+                <table>
+                    <thead>
+                        <tr>
+                            <th style="width:15%;">Планета / Узел</th>
+                            <th style="width:28%;">Рыночный профиль на XAUUSD</th>
+                            <th style="width:27%;">Характер свечей и ликвидности</th>
+                            <th style="width:30%;">Эффект слабости / поражения в D9</th>
+                        </tr>
+                    </thead>
+                    <tbody>{planets_yulia_rows_html}</tbody>
+                </table>
+
+                <h3>📚 Справочник взаимных аспектов (Самбандха) и кинематики встреч</h3>
+                <table>
+                    <thead>
+                        <tr>
+                            <th style="width:20%;">Позиция / Сценарий</th>
+                            <th style="width:25%;">Классификация</th>
+                            <th style="width:55%;">Поведение ликвидности, характер XAUUSD и практические правила</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {guide_rel_rows_html}
+                        <tr><td><b>Лобовое схождение</b></td><td style="font-weight:600; color:#991b1b;">⚡ ТАРАН / СКВИЗ</td><td>Встречное движение (+V и -V или Vсближ ≥ 0.50°/сут). <b>Правило:</b> не входить по рынку на 1-й свече пробоя; ждать закрытия H1 и реакции на снятие ликвидности.</td></tr>
+                        <tr><td><b>Сдача статуса</b></td><td style="font-weight:600; color:#92400e;">🥀 СДАЧА / ИСТОЩЕНИЕ</td><td>Ретро-лидер (-V) падает сквозь медленную/стационарную планету. <b>Правило:</b> не ждать тренда «по инерции», фиксировать прибыль ближе к целям, работать от границ диапазона.</td></tr>
+                        <tr><td><b>Директный перехват</b></td><td style="font-weight:600; color:#065f46;">🚀 ИСТИННЫЙ ИМПУЛЬС</td><td>Классический прямой обгон (+V). <b>Правило:</b> работать по подтверждённому импульсу с опорой на структуру сессии.</td></tr>
+                    </tbody>
+                </table>
+            """
+
+            if print_variant.startswith("Вид 1"):
+                main_print_body = f"""
+                    <h2>📊 XAUUSD BATTLE-PLAN — ВИД 1 (КАРТОЧКИ РОТАЦИЙ + 3 СТРОКИ БРИФИНГА ЮЛИ)</h2>
+                    <div style="margin-bottom:10px; color:#1e293b; font-weight:700; font-size:11pt;">Диапазон: {ds.strftime('%d.%m.%Y')} — {de.strftime('%d.%m.%Y')}</div>
+                    {print_v1_cards}
+                    {appendices_html}
+                """
+            elif print_variant.startswith("Вид 2"):
+                main_print_body = f"""
+                    <h2>📊 XAUUSD BATTLE-PLAN — ВИД 2 (УКРУПНЁННАЯ ТАБЛИЦА + БРИФИНГ ЮЛИ)</h2>
+                    <div style="margin-bottom:10px; color:#1e293b; font-weight:700; font-size:11pt;">Диапазон: {ds.strftime('%d.%m.%Y')} — {de.strftime('%d.%m.%Y')}</div>
+                    {print_v2_table_html}
+                    {appendices_html}
+                """
+            else:
+                main_print_body = f"""
+                    <h2>📊 XAUUSD BATTLE-PLAN — ВИД 3 (РАБОЧИЕ ЛИСТЫ ДЛЯ ТОРГОВ + ПРИЛОЖЕНИЯ В КОНЦЕ)</h2>
+                    <div style="margin-bottom:10px; color:#1e293b; font-weight:700; font-size:11pt;">Диапазон: {ds.strftime('%d.%m.%Y')} — {de.strftime('%d.%m.%Y')}</div>
+                    {print_v3_cards}
+                    {appendices_html}
+                """
+
             print_all_html = f"""
             <script>
             function printFullReport() {{
                 const win = window.open('', '_blank');
-                win.document.write(`<html><head><title>Квантовый отчет XAUUSD</title>
+                win.document.write(`<html><head><title>XAUUSD Battle-Plan (Печать / PDF)</title>
                 <style>
-                    @page {{ size: landscape; margin: 6mm; }}
-                    * {{ -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }}
-                    body {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 8px; color: #0f172a; background: #ffffff; font-size: 9px; }}
-                    h2, h3 {{ color: #0369a1; margin-top: 12px; margin-bottom: 6px; text-transform: uppercase; }}
-                    table {{ border-collapse: collapse; width: 100%; margin-bottom: 18px; page-break-inside: auto; }}
-                    th, td {{ border: 1px solid #94a3b8; padding: 4px 5px; text-align: left; vertical-align: top; color: #0f172a !important; }}
-                    th {{ background-color: #e2e8f0 !important; color: #0f172a !important; font-size: 9px; font-weight: 800; }}
+                    @page {{ size: A4 landscape; margin: 8mm; }}
+                    * {{ box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }}
+                    body {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; padding: 6px; color: #0f172a; background: #ffffff; font-size: 11pt; line-height: 1.35; }}
+                    h2 {{ color: #0f172a; font-size: 15pt; margin: 0 0 6px 0; border-bottom: 2px solid #0f172a; padding-bottom: 4px; text-transform: uppercase; }}
+                    h3 {{ color: #0369a1; font-size: 13pt; margin-top: 14px; margin-bottom: 6px; text-transform: uppercase; }}
+                    table {{ border-collapse: collapse; width: 100%; margin-bottom: 16px; page-break-inside: auto; }}
+                    th, td {{ border: 1px solid #475569; padding: 6px 7px; text-align: left; vertical-align: top; color: #0f172a !important; font-size: 10.5pt !important; }}
+                    th {{ background-color: #e2e8f0 !important; color: #0f172a !important; font-size: 11pt !important; font-weight: 800; }}
                     tr {{ page-break-inside: avoid; }}
-                    /* Жесткий контраст всех вложенных элементов на белой бумаге */
-                    td div, td p {{ color: #0f172a !important; font-size: 9px !important; line-height: 1.25 !important; }}
+                    td div, td p {{ color: #0f172a !important; font-size: 10.5pt !important; line-height: 1.3 !important; }}
                     td b {{ color: #000000 !important; }}
-                    td .dt-date {{ color: #000000 !important; font-size: 9.5px !important; }}
+                    td .dt-date {{ color: #000000 !important; font-size: 11pt !important; }}
                     td .dt-day {{ color: #334155 !important; font-weight: 600 !important; }}
-                    td .dt-time {{ color: #0369a1 !important; font-size: 10px !important; }}
+                    td .dt-time {{ color: #0369a1 !important; font-size: 11.5pt !important; }}
                     td .cell-nak {{ color: #0369a1 !important; font-weight: 800 !important; }}
-                    td .cell-sym {{ color: #334155 !important; font-size: 8px !important; }}
-                    td .cell-pada {{ color: #1e293b !important; font-weight: 600 !important; font-size: 8px !important; }}
+                    td .cell-sym {{ color: #334155 !important; font-size: 9.5pt !important; }}
+                    td .cell-pada {{ color: #1e293b !important; font-weight: 600 !important; font-size: 9.5pt !important; }}
                     td .cell-sub-warn {{ color: #991b1b !important; font-weight: 700 !important; }}
                     td .vec-title {{ color: #000000 !important; font-weight: 800 !important; }}
                     td .vec-desc {{ color: #1e293b !important; font-weight: 500 !important; }}
-                    td span[style*="background"] {{ color: #ffffff !important; padding: 1px 4px !important; font-size: 7.5px !important; }}
-                    td span[style*="background:#f59e0b"], td span[style*="background:#10b981"] {{ color: #000000 !important; }}
+                    span[style*="background"] {{ color: #ffffff !important; padding: 2px 5px !important; font-size: 9pt !important; border-radius: 3px; }}
+                    span[style*="background:#f59e0b"], span[style*="background:#10b981"] {{ color: #000000 !important; }}
+
+                    /* Вид 1 — Карточки */
+                    .v1-card {{ border: 1.5px solid #334155; border-radius: 6px; margin-bottom: 10px; break-inside: avoid; }}
+                    .v1-top {{ background: #f1f5f9; padding: 7px 10px; border-bottom: 1px solid #cbd5e1; display: flex; justify-content: space-between; font-size: 11.5pt; font-weight: 700; flex-wrap: wrap; }}
+                    .v1-grid {{ display: grid; grid-template-columns: 1.15fr 1fr; }}
+                    .v1-left {{ padding: 8px 10px; border-right: 1px solid #cbd5e1; font-size: 10.5pt; }}
+                    .v1-left div {{ color: #0f172a !important; font-size: 10.5pt !important; }}
+                    .v1-right {{ padding: 8px 10px; background: #fafafa; font-size: 11pt; }}
+                    .b-line {{ margin-bottom: 4px; color: #0f172a !important; }}
+                    .r-box {{ margin-top: 6px; padding: 5px 8px; border-left: 3px solid #0f172a; background: #fff; font-size: 10.5pt; color: #0f172a !important; }}
+                    .note-box {{ padding: 7px 10px; border-top: 1px dashed #64748b; min-height: 40px; font-size: 10.5pt; color: #334155; }}
+
+                    /* Вид 3 — Battle-Plan */
+                    .v3-card {{ border: 1.5px solid #0f172a; border-radius: 6px; padding: 10px 12px; margin-bottom: 12px; break-inside: avoid; }}
+                    .v3-title {{ font-size: 12pt; font-weight: 700; margin-bottom: 6px; color: #0f172a; }}
+                    .v3-3lines {{ background: #f8fafc; border: 1px solid #cbd5e1; padding: 8px 10px; font-size: 11.5pt; color: #0f172a; }}
+                    .v3-handwrite {{ border: 1.5px dashed #475569; height: 54px; padding: 6px 8px; color: #334155; font-size: 11pt; margin-top: 6px; }}
+
                     .section-break {{ page-break-before: always; }}
                 </style>
                 </head><body>
-                    <h2>📊 График ротаций и взаимных положений карак (XAUUSD)</h2>
-                    <div style="margin-bottom:8px; color:#1e293b; font-weight:700;">Диапазон: {ds.strftime('%d.%m.%Y')} — {de.strftime('%d.%m.%Y')}</div>
-                    {print_table_html}
-                    
-                    <div class="section-break"></div>
-                    <h3>⏸️ График стационарности планет за период</h3>
-                    <table>
-                        <thead>
-                            <tr>
-                                <th style="width:16%;">Планета</th>
-                                <th style="width:18%;">Вектор разворота</th>
-                                <th style="width:15%;">Начало (МСК)</th>
-                                <th style="width:15%;">Окончание (МСК)</th>
-                                <th style="width:12%;">Длительность</th>
-                                <th style="width:24%;">Торговый комментарий</th>
-                            </tr>
-                        </thead>
-                        <tbody>{stat_rows_html}</tbody>
-                    </table>
-
-                    <h3>🌙 Хронология смены лунных накшатр и поведение Золота</h3>
-                    <table>
-                        <thead>
-                            <tr>
-                                <th style="width:18%;">Дата и время ингрессии (МСК)</th>
-                                <th style="width:15%;">Накшатра Луны</th>
-                                <th style="width:12%;">Управитель</th>
-                                <th style="width:20%;">Тип движения</th>
-                                <th style="width:35%;">Паттерн поведения XAUUSD</th>
-                            </tr>
-                        </thead>
-                        <tbody>{nak_rows_html}</tbody>
-                    </table>
-
-                    <h3>📚 Справочник взаимных аспектов (Самбандха) и кинематики встреч</h3>
-                    <table>
-                        <thead>
-                            <tr>
-                                <th style="width:20%;">Позиция / Сценарий</th>
-                                <th style="width:25%;">Классификация</th>
-                                <th style="width:55%;">Поведение ликвидности и характер XAUUSD</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {guide_rel_rows_html}
-                            <tr><td><b>Лобовое схождение</b></td><td style="font-weight:600; color:#991b1b;">⚡ ТАРАН / СКВИЗ</td><td>Встречное движение (+V и -V или Vсближ ≥ 0.50°/сут). Срыв диапазона, свип ликвидности, риск ложного пробоя и быстрого возврата.</td></tr>
-                            <tr><td><b>Сдача статуса</b></td><td style="font-weight:600; color:#92400e;">🥀 СДАЧА / ИСТОЩЕНИЕ</td><td>Ретро-лидер (-V) падает сквозь медленную/стационарную планету. Уход объема, истощение импульса, затухание в боковик.</td></tr>
-                            <tr><td><b>Директный перехват</b></td><td style="font-weight:600; color:#065f46;">🚀 ИСТИННЫЙ ИМПУЛЬС</td><td>Классический прямой обгон (+V). Органичный направленный импульс с подтверждением торговым объемом.</td></tr>
-                        </tbody>
-                    </table>
+                    {main_print_body}
                 </body></html>`);
                 win.document.close();
                 setTimeout(() => {{ win.print(); }}, 600);
             }}
             </script>
-            <button onclick="printFullReport()" style="width:100%; padding:14px; background:#0284c7; color:white; border:none; border-radius:8px; cursor:pointer; font-weight:bold; font-size:15px; box-shadow:0 4px 10px rgba(0,0,0,0.2); margin-bottom:15px;">🖨️ ПЕЧАТЬ ПОЛНОГО КВАНТОВОГО ОТЧЕТА СО ВСЕМИ СПРАВОЧНИКАМИ (АЛЬБОМНЫЙ ФОРМАТ)</button>
+            <button onclick="printFullReport()" style="width:100%; padding:14px; background:#0284c7; color:white; border:none; border-radius:8px; cursor:pointer; font-weight:bold; font-size:15px; box-shadow:0 4px 10px rgba(0,0,0,0.2); margin-bottom:15px;">🖨️ ПЕЧАТЬ / СОХРАНИТЬ В PDF ({print_variant.split(':')[0].upper()})</button>
             """
             components.html(print_all_html, height=65)
             st.write(screen_table_html, unsafe_allow_html=True)
