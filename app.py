@@ -198,7 +198,13 @@ def init_engine():
     eph = load('de421.bsp')
     return ts, eph
 
-ts, eph = init_engine()
+try:
+    ts, eph = init_engine()
+    ENGINE_READY = True
+except Exception as e:
+    ts, eph = None, None
+    ENGINE_READY = False
+    st.error(f"⚠️ Ошибка загрузки эфемерид de421.bsp: {e}")
 
 # ============================================================
 # 📚 БЛОК СПРАВОЧНИКОВ: НАКШАТРЫ, САМБАНДХА И ЗОЛОТО
@@ -812,7 +818,7 @@ def get_planet_data(t):
 
 def format_cell(row):
     lon = row.get('Lon', 0)
-    s_idx = int(lon/30); n_deg = 360/27; n_idx = int(lon / n_deg) % 27
+    s_idx = int(lon / 30) % 12; n_deg = 360/27; n_idx = int(lon / n_deg) % 27
     p_deg = n_deg / 4; pada = int((lon % n_deg) / p_deg) + 1; nav_idx = int((lon * 9) / 30) % 12
     
     deg_in_sign = row['Deg']
@@ -880,7 +886,7 @@ def get_lunar_full_data(t_now):
         "phase_icon": ["🌑","🌒","🌓","🌔","🌕","🌖","🌗","🌘"][int(((now_diff + 22.5) % 360) / 45)], 
         "illum": illum_now,
         "is_waxing": is_waxing,
-        "sign": ZODIAC_SIGNS[int(m_lon/30)], 
+        "sign": ZODIAC_SIGNS[int(m_lon / 30) % 12], 
         "nak": nak_name,
         "nak_profile": NAK_XAU_PROFILE.get(nak_name, {"type": "Сбалансированное движение", "behavior": "Работа по тренду."}),
         "full_dt": f_dt + timedelta(hours=3), 
@@ -961,15 +967,16 @@ def scan_stationarity_in_range(start_utc, end_utc):
         ("Saturn (Сатурн)", swe.SATURN)
     ]
     events = []
-    # Расширяем окно поиска границ на 15 дней назад и вперед
-    search_start = start_utc - timedelta(days=15)
-    search_end = end_utc + timedelta(days=15)
+    search_start = start_utc - timedelta(days=10)
+    search_end = end_utc + timedelta(days=10)
+    coarse_step = timedelta(hours=3)
 
     for p_label, obj_id in planets:
         th = STATIONARY_THRESHOLDS[obj_id]
         in_stat = False
         st_start = None
         v_before = 0.0
+        prev_dt = search_start
 
         curr = search_start
         while curr <= search_end:
@@ -978,26 +985,45 @@ def scan_stationarity_in_range(start_utc, end_utc):
             spd = pos[3]
 
             if abs(spd) <= th and not in_stat:
+                # Уточняем момент входа в стационар с шагом 1 час
+                probe = prev_dt + timedelta(hours=1)
+                entry_dt = curr
+                while probe <= curr:
+                    t_p = ts.utc(probe.year, probe.month, probe.day, probe.hour, probe.minute)
+                    p_pos, _ = swe.calc_ut(t_p.ut1, obj_id, flags)
+                    if abs(p_pos[3]) <= th:
+                        entry_dt = probe
+                        break
+                    v_before = p_pos[3]
+                    probe += timedelta(hours=1)
                 in_stat = True
-                st_start = curr
+                st_start = entry_dt
             elif abs(spd) > th and in_stat:
+                # Уточняем момент выхода из стационара с шагом 1 час
+                probe = prev_dt + timedelta(hours=1)
+                exit_dt = curr
+                exit_spd = spd
+                while probe <= curr:
+                    t_p = ts.utc(probe.year, probe.month, probe.day, probe.hour, probe.minute)
+                    p_pos, _ = swe.calc_ut(t_p.ut1, obj_id, flags)
+                    if abs(p_pos[3]) > th:
+                        exit_dt = probe
+                        exit_spd = p_pos[3]
+                        break
+                    probe += timedelta(hours=1)
+
                 in_stat = False
-                st_end = curr
-                # Проверяем пересечение с выбранным пользователем диапазоном
+                st_end = exit_dt
                 if st_end >= start_utc and st_start <= end_utc:
-                    v_after = spd
-                    if v_before > 0 and v_after < 0:
+                    if v_before > 0 and exit_spd < 0:
                         turn_dir = "D ➔ R (Разворот в ретро)"
-                    elif v_before < 0 and v_after > 0:
+                    elif v_before < 0 and exit_spd > 0:
                         turn_dir = "R ➔ D (Выход в директ)"
                     else:
                         turn_dir = "Остановка вектора"
 
                     dur_hours = (st_end - st_start).total_seconds() / 3600.0
-                    if dur_hours >= 48:
-                        dur_str = f"~{dur_hours:.1f} ч ({dur_hours/24:.1f} дн)"
-                    else:
-                        dur_str = f"~{dur_hours:.1f} ч"
+                    dur_str = f"~{dur_hours:.1f} ч ({dur_hours/24:.1f} дн)" if dur_hours >= 48 else f"~{dur_hours:.1f} ч"
 
                     events.append({
                         "planet": p_label,
@@ -1008,10 +1034,12 @@ def scan_stationarity_in_range(start_utc, end_utc):
                         "comment": "Возможен абсолютный экстремум (хай/лоу недели) по золоту"
                     })
                 st_start = None
+                v_before = exit_spd
 
             if not in_stat:
                 v_before = spd
-            curr += timedelta(hours=1)
+            prev_dt = curr
+            curr += coarse_step
 
     events.sort(key=lambda x: x["start_local"])
     return events
