@@ -8,29 +8,38 @@ import math
 import base64
 import os
 import json
+import html as _html
 import google.generativeai as genai
 
 PROFILES_DB_PATH = "trader_profiles.json"
 TRANSITS_HISTORY_PATH = "trader_transits_history.json"
+
 
 def get_image_base64(image_path):
     try:
         with open(image_path, "rb") as img_file:
             return base64.b64encode(img_file.read()).decode()
     except Exception:
-        return "" 
+        return ""
+
 
 # ============================================================
 # ⛔ БЛОК 1: КОНФИГУРАЦИЯ И СТИЛИ
 # ============================================================
 st.set_page_config(page_title="Julia Assistant", layout="wide")
 
+try:
+    GOOGLE_API_KEY = st.secrets.get("GOOGLE_API_KEY", "")
+except Exception:
+    GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY", "")
+
+
 def add_video_background(video_path="space_background.mp4"):
     try:
         with open(video_path, "rb") as f:
             video_bytes = f.read()
         b64_video = base64.b64encode(video_bytes).decode()
-        
+
         video_html = f"""
         <style>
             @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Montserrat:wght@300;400;600;700&family=Rajdhani:wght@600;700&family=Space+Grotesk:wght@600;700;800&family=Unbounded:wght@600;700;800&display=swap');
@@ -193,21 +202,24 @@ def add_video_background(video_path="space_background.mp4"):
     except Exception as e:
         st.warning(f"Ошибка видео-фона: {e}")
 
+
 add_video_background()
+
 
 @st.cache_resource
 def init_engine():
-    ts = load.timescale()
-    eph = load('de421.bsp')
-    return ts, eph
+    try:
+        ts = load.timescale()
+        eph = load('de421.bsp')
+        return ts, eph, True, ""
+    except Exception as e:
+        return None, None, False, str(e)
 
-try:
-    ts, eph = init_engine()
-    ENGINE_READY = True
-except Exception as e:
-    ts, eph = None, None
-    ENGINE_READY = False
-    st.error(f"⚠️ Ошибка загрузки эфемерид de421.bsp: {e}")
+
+ts, eph, ENGINE_READY, ENGINE_ERR = init_engine()
+if not ENGINE_READY:
+    st.error(f"⚠️ Ошибка загрузки эфемерид de421.bsp: {ENGINE_ERR}")
+    st.stop()
 
 # ============================================================
 # 📚 БЛОК СПРАВОЧНИКОВ: НАКШАТРЫ, САМБАНДХА И ЗОЛОТО
@@ -225,29 +237,29 @@ SIGN_RULERS = {
 }
 
 NAKSHATRAS = [
-    "Ашвини", "Бхарани", "Криттика", "Рохини", "Мригашира", "Ардра", 
-    "Пунарвасу", "Пушья", "Ашлеша", "Магха", "Пурва-Пхалгуни", "Уттара-Пхалгуни", 
-    "Хаста", "Читра", "Свати", "Вишакха", "Анурадха", "Джьешта", 
-    "Мула", "Пурва-Ашадха", "Уттара-Ашадха", "Шравана", "Дханишта", 
+    "Ашвини", "Бхарани", "Криттика", "Рохини", "Мригашира", "Ардра",
+    "Пунарвасу", "Пушья", "Ашлеша", "Магха", "Пурва-Пхалгуни", "Уттара-Пхалгуни",
+    "Хаста", "Читра", "Свати", "Вишакха", "Анурадха", "Джьешта",
+    "Мула", "Пурва-Ашадха", "Уттара-Ашадха", "Шравана", "Дханишта",
     "Шатабхиша", "Пурва-Бхадрапада", "Уттара-Бхадрапада", "Ревати"
 ]
 
 NAK_LORDS = ["Кету", "Венера", "Солнце", "Луна", "Марс", "Раху", "Юпитер", "Сатурн", "Меркурий"] * 3
 
 NAK_TEXT_SYMBOLS = [
-    "Голова лошади / Скорость / Целительство", "Йони / Очищение / Удача через кризис", 
-    "Лезвие / Острие бритвы / Очищающее пламя", "Повозка / Росток / Питание / Рост", 
-    "Голова оленя / Поиск / Исследование", "Слеза / Буря / Хаос / Трансформация", 
-    "Лук и стрелы / Возврат / Обновление", "Вымя коровы / Цветок / Питание / Защита", 
-    "Змея / Интуиция / Ловушки / Скрытое", "Трон / Власть / Предки / Престиж", 
-    "Ножки кровати / Слияние / Отдых / Роскошь", "Задние ножки / Солнце / Успех", 
-    "Ладонь / Кулак / Мастерство / Ловкость", "Жемчужина / Сияющий камень / Красота", 
-    "Побег растения / Меч / Баланс / Ветер", "Триумфальные ворота / Целеустремленность", 
-    "Посох / Лотос / Круг / Дружба / Защита", "Амулет / Зонтик / Серьга / Власть", 
-    "Связка корней / Лев / Дно / Глубинная истина", "Веер / Сито / Очищение / Выбор", 
-    "Бивень слона / Победа / Высшая цель", "Ухо / Три следа / Обучение / Слух", 
-    "Барабан / Музыка / Слава / Ритм", "Пустой круг / 100 лекарей / Магия / Скрытое", 
-    "Двуликий человек / Меч / Смерть / Переход", "Близнецы / Змея / Поток / Глубина", 
+    "Голова лошади / Скорость / Целительство", "Йони / Очищение / Удача через кризис",
+    "Лезвие / Острие бритвы / Очищающее пламя", "Повозка / Росток / Питание / Рост",
+    "Голова оленя / Поиск / Исследование", "Слеза / Буря / Хаос / Трансформация",
+    "Лук и стрелы / Возврат / Обновление", "Вымя коровы / Цветок / Питание / Защита",
+    "Змея / Интуиция / Ловушки / Скрытое", "Трон / Власть / Предки / Престиж",
+    "Ножки кровати / Слияние / Отдых / Роскошь", "Задние ножки / Солнце / Успех",
+    "Ладонь / Кулак / Мастерство / Ловкость", "Жемчужина / Сияющий камень / Красота",
+    "Побег растения / Меч / Баланс / Ветер", "Триумфальные ворота / Целеустремленность",
+    "Посох / Лотос / Круг / Дружба / Защита", "Амулет / Зонтик / Серьга / Власть",
+    "Связка корней / Лев / Дно / Глубинная истина", "Веер / Сито / Очищение / Выбор",
+    "Бивень слона / Победа / Высшая цель", "Ухо / Три следа / Обучение / Слух",
+    "Барабан / Музыка / Слава / Ритм", "Пустой круг / 100 лекарей / Магия / Скрытое",
+    "Двуликий человек / Меч / Смерть / Переход", "Близнецы / Змея / Поток / Глубина",
     "Рыба / Море / Завершение / Питание"
 ]
 
@@ -420,6 +432,7 @@ NAKSHATRA_RHYTHM_MAP = {
     "Ревати": ("tactical", "затухание цикла и переход в рендж")
 }
 
+
 def get_d9_info(lon):
     """Переводит сидерическую долготу (0..360) в знак Навамши (D9) и находит диспозитора знака в D9."""
     lon_norm = lon % 360.0
@@ -435,6 +448,7 @@ def get_d9_info(lon):
         "d9_lord": d9_lord,
         "pada": pada
     }
+
 
 def evaluate_d9_layer(df_planets, ak_name, amk_name):
     """Анализирует D9: положение АК/AmK в D9, узлы АК+Раху / Луна+Раху в одном знаке D9 и диспозитора Раху."""
@@ -464,6 +478,7 @@ def evaluate_d9_layer(df_planets, ak_name, amk_name):
         "ak_rahu_same_d9": ak_rahu_same_d9,
         "moon_rahu_same_d9": moon_rahu_same_d9
     }
+
 
 def build_xau_briefing_4steps(df_planets, ak_row, amk_row, rel_info, is_parivartana=False, is_yuddha=False, dyn_info=None):
     """Собирает брифинг по 4 шагам Юли (D1 + D9) с углублённой сверкой АК+AmK и практическими правилами."""
@@ -568,6 +583,7 @@ def build_xau_briefing_4steps(df_planets, ak_row, amk_row, rel_info, is_parivart
         }
     }
 
+
 # ============================================================
 # ⛔ БЛОК 2: ЯДРО РАСЧЕТОВ
 # ============================================================
@@ -575,27 +591,34 @@ def get_dynamic_ayanamsa(t):
     swe.set_sid_mode(swe.SIDM_LAHIRI)
     return swe.get_ayanamsa(t.tt)
 
+
 def deg_to_dms(decimal_deg):
-    d = int(decimal_deg)
-    m = int(round((decimal_deg - d) * 60))
-    if m == 60: d += 1; m = 0
+    total_min = int(round(decimal_deg * 60))
+    d, m = divmod(total_min, 60)
     return f"{d}° {m:02d}'"
+
 
 def deg_to_dms_full(decimal_deg):
     d = int(decimal_deg)
     rem = (decimal_deg - d) * 60
     m = int(rem)
     s = int(round((rem - m) * 60))
-    if s == 60: m += 1; s = 0
-    if m == 60: d += 1; m = 0
+    if s == 60:
+        m += 1
+        s = 0
+    if m == 60:
+        d += 1
+        m = 0
     return f"{d}° {m:02d}' {s:02d}\""
+
 
 def check_gandanta(lon):
     deg_in_sign = lon % 30
     sign_idx = int(lon / 30) % 12
-    if sign_idx in [3, 7, 11] and deg_in_sign >= (26 + 40/60.0):
+    if sign_idx in [3, 7, 11] and deg_in_sign >= (26 + 40 / 60.0):
         return True
     return False
+
 
 def check_karaka_parivartana(ak_planet, ak_lon, amk_planet, amk_lon):
     if ak_planet not in SIGN_RULERS or amk_planet not in SIGN_RULERS:
@@ -604,9 +627,11 @@ def check_karaka_parivartana(ak_planet, ak_lon, amk_planet, amk_lon):
     sign_amk = int(amk_lon / 30) % 12
     return (sign_ak in SIGN_RULERS[amk_planet]) and (sign_amk in SIGN_RULERS[ak_planet])
 
-def check_karaka_yuddha(ak_deg, amk_deg, orb_deg=2.0/60.0):
+
+def check_karaka_yuddha(ak_deg, amk_deg, orb_deg=5.0 / 60.0):
     diff = abs(ak_deg - amk_deg)
     return (diff <= orb_deg), diff
+
 
 def classify_rotation_dynamics(planet_new, speed_new, planet_old, speed_old):
     v_rel = abs(speed_new - speed_old)
@@ -644,12 +669,13 @@ def classify_rotation_dynamics(planet_new, speed_new, planet_old, speed_old):
             "desc": "Органичный направленный импульс с подтверждением торговым объемом по тренду."
         }
 
+
 def get_planet_speed_data(t_ut, obj_id, flags):
     flags_with_speed = flags | swe.FLG_SPEED
     pos, _ = swe.calc_ut(t_ut, obj_id, flags_with_speed)
     lon = pos[0]
     speed = pos[3]
-    
+
     if obj_id in [swe.SUN, swe.MOON]:
         st_code = "D"
         st_label = "Директ"
@@ -658,7 +684,7 @@ def get_planet_speed_data(t_ut, obj_id, flags):
 
     th = STATIONARY_THRESHOLDS.get(obj_id, 0.004)
     is_stationary = abs(speed) <= th
-    
+
     if speed < 0:
         if is_stationary:
             st_code = "SR"
@@ -677,18 +703,19 @@ def get_planet_speed_data(t_ut, obj_id, flags):
             st_code = "D"
             st_label = "Директ"
             st_badge = "<span style='background:#10b981; color:white; padding:1px 6px; border-radius:3px; font-size:0.75em; font-weight:bold;'>▶️ ДИРЕКТ</span>"
-        
+
     return lon, speed, st_code, st_label, st_badge
+
 
 def get_mutual_relation(lon_a, lon_b):
     sign_a = int(lon_a / 30) % 12
     sign_b = int(lon_b / 30) % 12
-    
+
     diff_forward = (sign_b - sign_a) % 12 + 1
     diff_backward = (sign_a - sign_b) % 12 + 1
-    
+
     pair = tuple(sorted([diff_forward, diff_backward]))
-    
+
     if pair == (1, 1):
         key = "1/1"
     elif pair == (7, 7):
@@ -705,7 +732,7 @@ def get_mutual_relation(lon_a, lon_b):
         key = "2/12"
     else:
         key = "4/10"
-        
+
     data = MUTUAL_RELATIONS_GUIDE.get(key, {
         "title": f"{diff_forward}/{diff_backward}",
         "badge": f"Взаимный дом {diff_forward}/{diff_backward}",
@@ -720,14 +747,15 @@ def get_mutual_relation(lon_a, lon_b):
         "market": data["market"]
     }
 
+
 def get_next_nakshatra_transition(start_dt, max_hours=36):
     swe.set_sid_mode(swe.SIDM_LAHIRI)
     flags = swe.FLG_SIDEREAL | swe.FLG_SWIEPH
-    
+
     t0 = ts.utc(start_dt.year, start_dt.month, start_dt.day, start_dt.hour, start_dt.minute)
     pos0, _ = swe.calc_ut(t0.ut1, swe.MOON, flags)
     curr_idx = int(pos0[0] / (360 / 27)) % 27
-    
+
     for step in range(1, max_hours * 6):
         t_check = start_dt + timedelta(minutes=step * 10)
         t_obj = ts.utc(t_check.year, t_check.month, t_check.day, t_check.hour, t_check.minute)
@@ -750,47 +778,48 @@ def get_next_nakshatra_transition(start_dt, max_hours=36):
                     }
     return None
 
+
 def get_planet_data(t):
     swe.set_sid_mode(swe.SIDM_LAHIRI)
     flags = swe.FLG_SIDEREAL | swe.FLG_SWIEPH | swe.FLG_SPEED
-    
+
     p_map = {
-        'Sun': swe.SUN, 
-        'Moon': swe.MOON, 
-        'Mars': swe.MARS, 
-        'Mercury': swe.MERCURY, 
-        'Jupiter': swe.JUPITER, 
-        'Venus': swe.VENUS, 
+        'Sun': swe.SUN,
+        'Moon': swe.MOON,
+        'Mars': swe.MARS,
+        'Mercury': swe.MERCURY,
+        'Jupiter': swe.JUPITER,
+        'Venus': swe.VENUS,
         'Saturn': swe.SATURN
     }
-    
+
     res = []
     for name, obj_id in p_map.items():
         lon, spd, st_c, st_lbl, st_badge = get_planet_speed_data(t.ut1, obj_id, flags)
         res.append({
-            'Planet': name, 
-            'Lon': lon, 
+            'Planet': name,
+            'Lon': lon,
             'Deg': lon % 30,
             'Speed': spd,
             'SpeedCode': st_c,
             'SpeedLabel': st_lbl,
             'SpeedBadge': st_badge
         })
-        
+
     df = pd.DataFrame(res).sort_values(by='Deg', ascending=False).reset_index(drop=True)
     roles = ['AK', 'AmK', 'BK', 'MK', 'PiK', 'GK', 'DK']
-    df['Role'] = (roles + ['-']*5)[:len(df)]
+    df['Role'] = (roles + ['-'] * 5)[:len(df)]
     df['RahuAbove'] = False
-    
+
     pos_rahu, _ = swe.calc_ut(t.ut1, swe.TRUE_NODE, flags)
     ra_lon = pos_rahu[0]
     ra_speed = pos_rahu[3]
     ra_deg_inv = 30.0 - (ra_lon % 30)
-    
+
     ak_deg = df.iloc[0]['Deg']
     amk_deg = df.iloc[1]['Deg']
     rahu_note = "-"
-    
+
     if ra_deg_inv > ak_deg:
         rahu_note = "⭐ Сверх-АК (Раху выше)"
         df.at[0, 'RahuAbove'] = True
@@ -801,32 +830,37 @@ def get_planet_data(t):
 
     ra_badge = "<span style='background:#ef4444; color:white; padding:1px 5px; border-radius:3px; font-size:0.75em; font-weight:bold;'>🔄 RETRO (Узел)</span>"
     ra_row = pd.DataFrame([{
-        'Planet': 'Rahu', 
-        'Lon': ra_lon, 
-        'Deg': ra_lon % 30, 
+        'Planet': 'Rahu',
+        'Lon': ra_lon,
+        'Deg': ra_lon % 30,
         'Speed': ra_speed,
         'SpeedCode': 'R',
         'SpeedLabel': 'Ретро (True Node)',
         'SpeedBadge': ra_badge,
-        'Role': rahu_note, 
+        'Role': rahu_note,
         'RahuAbove': False
     }])
-    
+
     return pd.concat([df, ra_row], ignore_index=True)
+
 
 def format_cell(row, stat_windows=None):
     lon = row.get('Lon', 0)
-    s_idx = int(lon / 30) % 12; n_deg = 360/27; n_idx = int(lon / n_deg) % 27
-    p_deg = n_deg / 4; pada = int((lon % n_deg) / p_deg) + 1; nav_idx = int((lon * 9) / 30) % 12
-    
+    s_idx = int(lon / 30) % 12
+    n_deg = 360 / 27
+    n_idx = int(lon / n_deg) % 27
+    p_deg = n_deg / 4
+    pada = int((lon % n_deg) / p_deg) + 1
+    nav_idx = int((lon * 9) / 30) % 12
+
     deg_in_sign = row['Deg']
     gandanta_mark = ""
     bg_style = ""
-    
+
     if check_gandanta(lon):
         gandanta_mark = " <span style='background:#b91c1c; color:white; padding:2px 6px; border-radius:4px; font-size:0.75em; font-weight:bold;'>🔥 ГАНДАНТА</span>"
         bg_style = "background: repeating-linear-gradient(45deg, rgba(185, 28, 28, 0.1), rgba(185, 28, 28, 0.1) 10px, transparent 10px, transparent 20px); border-radius: 8px; padding: 4px;"
-    
+
     role_mark = ""
     role_val = str(row.get('Role', '-'))
     if role_val and role_val != '-':
@@ -842,12 +876,16 @@ def format_cell(row, stat_windows=None):
         inv_deg = 30.0 - deg_in_sign
         inv_d = int(inv_deg)
         inv_m = int(round((inv_deg - inv_d) * 60))
-        if inv_m == 60: inv_d += 1; inv_m = 0
+        if inv_m == 60:
+            inv_d += 1
+            inv_m = 0
         deg_str = f"{inv_d}° {inv_m:02d}'"
-        
+
         norm_d = int(deg_in_sign)
         norm_m = int(round((deg_in_sign - norm_d) * 60))
-        if norm_m == 60: norm_d += 1; norm_m = 0
+        if norm_m == 60:
+            norm_d += 1
+            norm_m = 0
         extra_str = f" <br><span class='cell-sub-warn' style='color:#fca5a5; font-size:0.85em;'>(Прямые: {norm_d}°{norm_m:02d}')</span>"
     else:
         deg_str = deg_to_dms(deg_in_sign)
@@ -865,12 +903,15 @@ def format_cell(row, stat_windows=None):
 
     return f"""<div style='font-size:1.12em; line-height:1.35; {bg_style}'><b>{P_ICONS.get(row['Planet'], row['Planet'])}</b> {speed_badge} | {Z_ICONS[ZODIAC_SIGNS[s_idx]]} {deg_str}{role_mark}{gandanta_mark}{extra_str}{stat_dur_badge}<br><span class='cell-nak' style='color:#38bdf8; font-weight:700; font-size:1.02em;'>{NAKSHATRAS[n_idx]}</span> ({NAK_LORDS[n_idx]})<br><span class='cell-sym' style='font-size:0.82em; color:#94a3b8;'>{NAK_TEXT_SYMBOLS[n_idx]}</span><br><span class='cell-pada' style='color:#64748b; font-size:0.82em; font-weight:600;'>Пада {pada} | Упр: {PADA_LORDS_MAP[nav_idx]}</span></div>"""
 
+
 def get_lunar_full_data(t_now):
     earth = eph['earth']
+
     def get_diff(t_v):
         s = earth.at(t_v).observe(eph['sun']).ecliptic_latlon()[1].degrees
         m = earth.at(t_v).observe(eph['moon']).ecliptic_latlon()[1].degrees
         return (m - s) % 360
+
     def find_nearest(target):
         curr = t_now.utc_datetime()
         for d in range(32):
@@ -880,64 +921,74 @@ def get_lunar_full_data(t_now):
                 sub_curr = check_t.utc_datetime() - timedelta(days=1)
                 for m in range(2880):
                     precise_t = ts.utc(sub_curr + timedelta(minutes=m))
-                    if abs((get_diff(precise_t) - target + 180) % 360 - 180) < 0.1: return precise_t.utc_datetime()
+                    if abs((get_diff(precise_t) - target + 180) % 360 - 180) < 0.1:
+                        return precise_t.utc_datetime()
         return curr
-    f_dt = find_nearest(180); n_dt = find_nearest(0); now_diff = get_diff(t_now); ayan = get_dynamic_ayanamsa(t_now)
+
+    f_dt = find_nearest(180)
+    n_dt = find_nearest(0)
+    now_diff = get_diff(t_now)
+    ayan = get_dynamic_ayanamsa(t_now)
     illum_now = (1 - math.cos(math.radians(now_diff))) / 2 * 100
     t_next_h = ts.utc(t_now.utc_datetime() + timedelta(hours=1))
     illum_next = (1 - math.cos(math.radians(get_diff(t_next_h)))) / 2 * 100
     is_waxing = illum_next >= illum_now
 
     m_lon = (earth.at(t_now).observe(eph['moon']).ecliptic_latlon()[1].degrees - ayan) % 360
-    nak_name = NAKSHATRAS[int(m_lon/(360/27))%27]
+    nak_name = NAKSHATRAS[int(m_lon / (360 / 27)) % 27]
     return {
-        "tithi": math.ceil(now_diff / 12) or 1, 
-        "phase_icon": ["🌑","🌒","🌓","🌔","🌕","🌖","🌗","🌘"][int(((now_diff + 22.5) % 360) / 45)], 
+        "tithi": math.ceil(now_diff / 12) or 1,
+        "phase_icon": ["🌑", "🌒", "🌓", "🌔", "🌕", "🌖", "🌗", "🌘"][int(((now_diff + 22.5) % 360) / 45)],
         "illum": illum_now,
         "is_waxing": is_waxing,
-        "sign": ZODIAC_SIGNS[int(m_lon / 30) % 12], 
+        "sign": ZODIAC_SIGNS[int(m_lon / 30) % 12],
         "nak": nak_name,
         "nak_profile": NAK_XAU_PROFILE.get(nak_name, {"type": "Сбалансированное движение", "behavior": "Работа по тренду."}),
-        "full_dt": f_dt + timedelta(hours=3), 
+        "full_dt": f_dt + timedelta(hours=3),
         "new_dt": n_dt + timedelta(hours=3)
     }
+
 
 def find_rotations(start_dt):
     events = []
     t_start = ts.utc(start_dt.year, start_dt.month, start_dt.day, start_dt.hour, start_dt.minute)
-    df_now = get_planet_data(t_start); current_pair = f"{df_now.iloc[0]['Planet']}-{df_now.iloc[1]['Planet']}"
-    
+    df_now = get_planet_data(t_start)
+    current_pair = f"{df_now.iloc[0]['Planet']}-{df_now.iloc[1]['Planet']}"
+
     for i in range(1, 20160, 3):
         t_check_dt = start_dt - timedelta(minutes=i)
         df_p = get_planet_data(ts.utc(t_check_dt.year, t_check_dt.month, t_check_dt.day, t_check_dt.hour, t_check_dt.minute))
         if f"{df_p.iloc[0]['Planet']}-{df_p.iloc[1]['Planet']}" != current_pair:
-            events.append({"type": "Прошлая", "dt": t_check_dt + timedelta(hours=3), "ak": df_p.iloc[0], "amk": df_p.iloc[1]}); break
-            
+            events.append({"type": "Прошлая", "dt": t_check_dt + timedelta(hours=3), "ak": df_p.iloc[0], "amk": df_p.iloc[1]})
+            break
+
     for i in range(1, 20160, 3):
         t_check_dt = start_dt + timedelta(minutes=i)
         df_f = get_planet_data(ts.utc(t_check_dt.year, t_check_dt.month, t_check_dt.day, t_check_dt.hour, t_check_dt.minute))
         if f"{df_f.iloc[0]['Planet']}-{df_f.iloc[1]['Planet']}" != current_pair:
-            events.append({"type": "Следующая", "dt": t_check_dt + timedelta(hours=3), "ak": df_f.iloc[0], "amk": df_f.iloc[1]}); break
-            
+            events.append({"type": "Следующая", "dt": t_check_dt + timedelta(hours=3), "ak": df_f.iloc[0], "amk": df_f.iloc[1]})
+            break
+
     return events
+
 
 def scan_nakshatras_in_range(start_utc, end_utc):
     swe.set_sid_mode(swe.SIDM_LAHIRI)
     flags = swe.FLG_SIDEREAL | swe.FLG_SWIEPH
-    
+
     timeline = []
     curr = start_utc
     t0 = ts.utc(curr.year, curr.month, curr.day, curr.hour, curr.minute)
     pos0, _ = swe.calc_ut(t0.ut1, swe.MOON, flags)
     last_idx = int(pos0[0] / (360 / 27)) % 27
-    
+
     timeline.append({
         "dt": curr + timedelta(hours=3),
         "nakshatra": NAKSHATRAS[last_idx],
         "lord": NAK_LORDS[last_idx],
         "profile": NAK_XAU_PROFILE.get(NAKSHATRAS[last_idx], {"type": "-", "behavior": "-"})
     })
-    
+
     step_min = 15
     while curr < end_utc:
         curr += timedelta(minutes=step_min)
@@ -960,6 +1011,7 @@ def scan_nakshatras_in_range(start_utc, end_utc):
                     break
             last_idx = idx
     return timeline
+
 
 def scan_stationarity_in_range(start_utc, end_utc):
     """
@@ -1022,15 +1074,15 @@ def scan_stationarity_in_range(start_utc, end_utc):
                 in_stat = False
                 st_end = exit_dt
                 if st_end >= start_utc and st_start <= end_utc:
-                    if v_before > 0 and exit_spd < 0:
+                    if v_before is not None and v_before > 0 and exit_spd < 0:
                         turn_dir = "D ➔ R (Разворот в ретро)"
-                    elif v_before < 0 and exit_spd > 0:
+                    elif v_before is not None and v_before < 0 and exit_spd > 0:
                         turn_dir = "R ➔ D (Выход в директ)"
                     else:
                         turn_dir = "Остановка вектора"
 
                     dur_hours = (st_end - st_start).total_seconds() / 3600.0
-                    dur_str = f"~{dur_hours:.1f} ч ({dur_hours/24:.1f} дн)" if dur_hours >= 48 else f"~{dur_hours:.1f} ч"
+                    dur_str = f"~{dur_hours:.1f} ч ({dur_hours / 24:.1f} дн)" if dur_hours >= 48 else f"~{dur_hours:.1f} ч"
 
                     events.append({
                         "planet": p_label,
@@ -1051,15 +1103,16 @@ def scan_stationarity_in_range(start_utc, end_utc):
     events.sort(key=lambda x: x["start_local"])
     return events
 
+
 def scan_gandanta_range(start_dt, end_dt, step_hours=1):
     swe.set_sid_mode(swe.SIDM_LAHIRI)
     hourly_records = []
     curr = start_dt
-    
+
     while curr <= end_dt:
         t_ev = ts.utc(curr.year, curr.month, curr.day, curr.hour, curr.minute)
         df_planets = get_planet_data(t_ev)
-        
+
         for idx, row in df_planets.iterrows():
             lon = row['Lon']
             if check_gandanta(lon):
@@ -1069,7 +1122,7 @@ def scan_gandanta_range(start_dt, end_dt, step_hours=1):
                 n_deg = 360 / 27
                 n_idx = int(lon / n_deg) % 27
                 pada = int((lon % n_deg) / (n_deg / 4)) + 1
-                
+
                 hourly_records.append({
                     "dt": curr + timedelta(hours=3),
                     "planet": p_name,
@@ -1080,14 +1133,14 @@ def scan_gandanta_range(start_dt, end_dt, step_hours=1):
                     "pada": pada
                 })
         curr += timedelta(hours=step_hours)
-        
+
     if not hourly_records:
         return []
 
     grouped_events = []
     hourly_records.sort(key=lambda x: (x['planet'], x['dt']))
     current_interval = None
-    
+
     for rec in hourly_records:
         if current_interval is None:
             current_interval = {
@@ -1120,9 +1173,10 @@ def scan_gandanta_range(start_dt, end_dt, step_hours=1):
                 }
     if current_interval:
         grouped_events.append(current_interval)
-        
+
     grouped_events.sort(key=lambda x: x['start_dt'])
     return grouped_events
+
 
 # ============================================================
 # ⛔ БЛОК 3: ИНТЕРФЕЙС И ВСПЛЫВАЮЩИЕ ОТЧЕТЫ
@@ -1161,6 +1215,7 @@ PLANET_NAMES_RU = {
     "Lagna": "Лагна (Асц)"
 }
 
+
 def _load_json_list(path):
     if not os.path.exists(path):
         return []
@@ -1171,9 +1226,11 @@ def _load_json_list(path):
     except Exception:
         return []
 
+
 def _save_json_list(path, items):
     with open(path, "w", encoding="utf-8") as f:
         json.dump(items, f, ensure_ascii=False, indent=2)
+
 
 def _deg_to_dms_str(deg_in_sign):
     d = int(deg_in_sign)
@@ -1188,6 +1245,7 @@ def _deg_to_dms_str(deg_in_sign):
         d += 1
     return f"{d:02d}°{m:02d}'{s:02d}\""
 
+
 def _get_nakshatra_pada(sid_lon):
     lon = sid_lon % 360.0
     nak_len = 360.0 / 27.0
@@ -1195,6 +1253,7 @@ def _get_nakshatra_pada(sid_lon):
     nak_idx = int(lon // nak_len)
     pada = int((lon % nak_len) // pada_len) + 1
     return NAKSHATRAS_RU[nak_idx], pada
+
 
 def calculate_jyotish_natal(name, birth_date_str, birth_time_str, tz_offset, lat, lon_geo, city_label=""):
     swe.set_sid_mode(swe.SIDM_LAHIRI)
@@ -1313,9 +1372,11 @@ def calculate_jyotish_natal(name, birth_date_str, birth_time_str, tz_offset, lat
         "natal_karakas": natal_karakas
     }
 
+
 def _angular_diff(lon1, lon2):
     d = abs((lon1 - lon2) % 360.0)
     return 360.0 - d if d > 180.0 else d
+
 
 def calculate_trader_transits(profile, target_dt_msk, orb_conj=3.0, orb_opp=3.0):
     swe.set_sid_mode(swe.SIDM_LAHIRI)
@@ -1370,6 +1431,7 @@ def calculate_trader_transits(profile, target_dt_msk, orb_conj=3.0, orb_opp=3.0)
     market_ak = mkt_pool[0][1]
     market_amk = mkt_pool[1][1]
 
+    bodies_dict = dict(bodies)
     hits = []
     for code in ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu"]:
         p_lon, p_speed, s_idx, deg_s, nak, pada = transit_raw[code]
@@ -1381,7 +1443,7 @@ def calculate_trader_transits(profile, target_dt_msk, orb_conj=3.0, orb_opp=3.0)
             motion = "Директ"
         elif code in ["Rahu", "Ketu"]:
             motion = "Ретро"
-        elif abs(p_speed) <= STATIONARY_THRESHOLDS.get(dict(bodies).get(code), 0.004):
+        elif abs(p_speed) <= STATIONARY_THRESHOLDS.get(bodies_dict.get(code), 0.004):
             motion = "Стационар"
         elif p_speed < 0:
             motion = "Ретро"
@@ -1448,11 +1510,12 @@ def calculate_trader_transits(profile, target_dt_msk, orb_conj=3.0, orb_opp=3.0)
         "hits": hits
     }
 
+
 def build_ai_facts_summary(profile, transit_res):
     lines = [
         f"ПРОФИЛЬ: {profile['name']}",
         f"ДАТА/ВРЕМЯ РОЖДЕНИЯ: {profile['birth_date']} {profile['birth_time']} (UTC{profile['tz_offset']:+g}), координаты: {profile['lat']}, {profile['lon_geo']} ({profile.get('city_label', '')})",
-        f"СИСТЕМА РАСЧЁТА: Джйотиш, сидерический зодиак (Аянамша Лахири), Истинный узел (True Node)",
+        "СИСТЕМА РАСЧЁТА: Джйотиш, сидерический зодиак (Аянамша Лахири), Истинный узел (True Node)",
         f"НАТАЛЬНАЯ ЛАГНА: {profile['planets']['Lagna']['sign']} {profile['planets']['Lagna']['dms']} ({profile['planets']['Lagna']['nakshatra']}, пада {profile['planets']['Lagna']['pada']})",
         f"НАТАЛЬНЫЕ КАРАКИ: AK = {PLANET_NAMES_RU.get(profile['natal_karakas'].get('AK', ''), '')}, AmK = {PLANET_NAMES_RU.get(profile['natal_karakas'].get('AmK', ''), '')}, BK = {PLANET_NAMES_RU.get(profile['natal_karakas'].get('BK', ''), '')}, MK = {PLANET_NAMES_RU.get(profile['natal_karakas'].get('MK', ''), '')}, DK = {PLANET_NAMES_RU.get(profile['natal_karakas'].get('DK', ''), '')}",
         "",
@@ -1492,8 +1555,8 @@ def build_ai_facts_summary(profile, transit_res):
 
     return "\n".join(lines)
 
+
 def render_trader_transit_print_button(profile, transit_res):
-    import html as _html
     safe_name = _html.escape(str(profile.get('name', '')))
     safe_city = _html.escape(str(profile.get('city_label', '')))
     natal_rows_html = ""
@@ -1544,7 +1607,7 @@ def render_trader_transit_print_button(profile, transit_res):
     <html>
     <head>
     <meta charset="utf-8">
-    <title>Транзиты Джйотиш — {profile['name']}</title>
+    <title>Транзиты Джйотиш — {safe_name}</title>
     <style>
         @page {{ size: A4 portrait; margin: 12mm; }}
         body {{ font-family: Arial, sans-serif; color: #0f172a; background: #ffffff; font-size: 10.5pt; line-height: 1.35; }}
@@ -1591,7 +1654,6 @@ def render_trader_transit_print_button(profile, transit_res):
     </html>
     """
 
-    import base64
     b64 = base64.b64encode(print_html.encode("utf-8")).decode("utf-8")
     btn_html = f"""
     <button onclick="
@@ -1606,16 +1668,19 @@ def render_trader_transit_print_button(profile, transit_res):
     """
     components.html(btn_html, height=48)
 
+
 t1, t2, t3, t4 = st.tabs(["📊 ПРЯМОЙ ЭФИР", "📅 ПЛАНИРОВЩИК И СИНТЕЗ", "⚡ ГАНДАНТЫ", "👤 ТРАНЗИТЫ ТРЕЙДЕРА"])
 
 with t1:
-    now_u = datetime.utcnow(); t_n = ts.utc(now_u.year, now_u.month, now_u.day, now_u.hour, now_u.minute)
-    df_n = get_planet_data(t_n); l = get_lunar_full_data(t_n)
+    now_u = datetime.utcnow()
+    t_n = ts.utc(now_u.year, now_u.month, now_u.day, now_u.hour, now_u.minute)
+    df_n = get_planet_data(t_n)
+    l = get_lunar_full_data(t_n)
     next_nak = get_next_nakshatra_transition(now_u)
     live_stat_windows = scan_stationarity_in_range(now_u - timedelta(days=3), now_u + timedelta(days=7))
-    
+
     st.subheader("🌙 Лунный Алтарь (Золотой сентимент)")
-    
+
     nak_change_str = "Расчет ингрессии..."
     if next_nak:
         rem_min = int((next_nak['dt_local'] - (now_u + timedelta(hours=3))).total_seconds() / 60)
@@ -1728,11 +1793,6 @@ with t1:
 * **Шаг 4 (Сводка в 3 строки):** Режим — *{b3['regime']}* | Вход — *{b3['entry']}* | Ошибка — *{b3['mistake']}*
         """)
 
-    try:
-        GOOGLE_API_KEY = st.secrets.get("GOOGLE_API_KEY", "")
-    except Exception:
-        GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY", "")
-
     ai_period_str = "Текущий момент"
     if len(rots_for_ai) >= 2:
         ai_period_str = f"С ротации {rots_for_ai[0]['dt'].strftime('%d.%m %H:%M')} по {rots_for_ai[1]['dt'].strftime('%d.%m %H:%M')}"
@@ -1745,17 +1805,17 @@ with t1:
                 try:
                     genai.configure(api_key=GOOGLE_API_KEY)
                     model = genai.GenerativeModel('gemini-2.5-flash')
-                    
+
                     sun_row = df_n[df_n['Planet'] == 'Sun'].iloc[0]
                     moon_row = df_n[df_n['Planet'] == 'Moon'].iloc[0]
                     rahu_row = df_n[df_n['Planet'] == 'Rahu'].iloc[0]
                     sat_row = df_n[df_n['Planet'] == 'Saturn'].iloc[0]
-                    
+
                     ak_info = f"{ak_now['Planet']} ({ak_now['SpeedLabel']}) в {ZODIAC_SIGNS[int(ak_now['Lon']/30) % 12]} {deg_to_dms(ak_now['Deg'])}, накшатра {NAKSHATRAS[int(ak_now['Lon']/(360/27))%27]}"
                     amk_info = f"{amk_now['Planet']} ({amk_now['SpeedLabel']}) в {ZODIAC_SIGNS[int(amk_now['Lon']/30) % 12]} {deg_to_dms(amk_now['Deg'])}, накшатра {NAKSHATRAS[int(amk_now['Lon']/(360/27))%27]}"
                     sun_info = f"Солнце ({sun_row['SpeedLabel']}) в {ZODIAC_SIGNS[int(sun_row['Lon']/30) % 12]} {deg_to_dms(sun_row['Deg'])}, накшатра {NAKSHATRAS[int(sun_row['Lon']/(360/27))%27]}"
                     moon_info = f"Луна в {ZODIAC_SIGNS[int(moon_row['Lon']/30) % 12]} {deg_to_dms(moon_row['Deg'])}, накшатра {l['nak']} ({l['nak_profile']['type']})"
-                    
+
                     prompt = f"""
 Ты — институциональный квантовый трейдер и финансовый астролог, специализирующийся исключительно на золоте (XAUUSD).
 Составь строгий, профессиональный торговый отчет без лишней воды и метафор.
@@ -1797,8 +1857,10 @@ with t1:
 
     st.subheader("👑 Основные Караки и Статусы")
     c1, c2 = st.columns(2)
-    with c1: st.markdown(f'<div class="custom-metric-box"><div class="widget-title">💎 ATMAKARAKA (АК)</div>{format_cell(df_n.iloc[0], live_stat_windows)}</div>', unsafe_allow_html=True)
-    with c2: st.markdown(f'<div class="custom-metric-box"><div class="widget-title">🥈 AMATYAKARAKA (AmK)</div>{format_cell(df_n.iloc[1], live_stat_windows)}</div>', unsafe_allow_html=True)
+    with c1:
+        st.markdown(f'<div class="custom-metric-box"><div class="widget-title">💎 ATMAKARAKA (АК)</div>{format_cell(df_n.iloc[0], live_stat_windows)}</div>', unsafe_allow_html=True)
+    with c2:
+        st.markdown(f'<div class="custom-metric-box"><div class="widget-title">🥈 AMATYAKARAKA (AmK)</div>{format_cell(df_n.iloc[1], live_stat_windows)}</div>', unsafe_allow_html=True)
 
     st.markdown("<br>", unsafe_allow_html=True)
     st.subheader("🔄 Ближайшие смены ротаций")
@@ -1810,7 +1872,7 @@ with t1:
         d_h = diff_mins // 60
         d_m = diff_mins % 60
         time_badge = f"{d_h} ч {d_m} мин назад" if is_past else f"через {d_h} ч {d_m} мин"
-        
+
         kin_badge_html = ""
         if not is_past:
             dyn_next = classify_rotation_dynamics(r['ak']['Planet'], r['ak']['Speed'], ak_now['Planet'], ak_now['Speed'])
@@ -1840,8 +1902,12 @@ with t1:
 with t2:
     st.subheader("⚙️ Сетка планирования ротаций и XAUUSD-диагностика")
     cx, cy, cz = st.columns([1, 1, 1.3])
-    with cx: ds = st.date_input("Начало", datetime.now()); ts_i = st.time_input("Старт", time(0, 0))
-    with cy: de = st.date_input("Конец", datetime.now() + timedelta(days=2)); te_i = st.time_input("Финиш", time(23, 59))
+    with cx:
+        ds = st.date_input("Начало", datetime.now())
+        ts_i = st.time_input("Старт", time(0, 0))
+    with cy:
+        de = st.date_input("Конец", datetime.now() + timedelta(days=2))
+        te_i = st.time_input("Финиш", time(23, 59))
     with cz:
         print_variant = st.selectbox(
             "🖨️ Формат печатной версии (PDF / А4 Альбом)",
@@ -1851,22 +1917,25 @@ with t2:
                 "Вид 3: Двухстраничный Battle-Plan (сначала торги, в конце приложения)"
             ]
         )
-    
+
     if st.button("🚀 ПОСТРОИТЬ ТАБЛИЦУ РОТАЦИЙ И СГЕНЕРИРОВАТЬ ОТЧЕТ"):
         status_text = st.empty()
         p_bar = st.empty()
         status_text.markdown("⏳ **Синхронизация с эфемеридами, расчет самбандх, кинематики, стационаров и накшатр...**")
-        
+
         s_u = datetime.combine(ds, ts_i) - timedelta(hours=3)
         e_u = datetime.combine(de, te_i) - timedelta(hours=3)
-        results = []; curr = s_u; last_p = ""; prev_ak_row = None
-        
+        results = []
+        curr = s_u
+        last_p = ""
+        prev_ak_row = None
+
         total_sec = (e_u - s_u).total_seconds()
-        step_min = 3 
+        step_min = 3
         total_steps = max(int(total_sec / (step_min * 60)), 1)
         current_step = 0
         days_ru = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"]
-        
+
         nak_timeline = scan_nakshatras_in_range(s_u, e_u)
         stat_timeline = scan_stationarity_in_range(s_u, e_u)
 
@@ -1941,7 +2010,7 @@ with t2:
             current_step += 1
             if current_step % 20 == 0 or current_step == total_steps:
                 p_bar.progress(min(current_step / total_steps, 1.0))
-                
+
         status_text.empty()
         p_bar.empty()
         st.session_state['planner_results'] = results
@@ -2034,7 +2103,7 @@ with t2:
             nak_rows_html = ""
             for item in nak_timeline:
                 nak_rows_html += f"""<tr><td style="font-weight:bold; color:#0369a1;">{item['dt'].strftime('%d.%m.%Y %H:%M')}</td><td><b>{item['nakshatra']}</b></td><td>{item['lord']}</td><td style="color:#92400e; font-weight:600;">{item['profile']['type']}</td><td>{item['profile']['behavior']}</td></tr>"""
-                
+
             guide_rel_rows_html = ""
             for k, v in MUTUAL_RELATIONS_GUIDE.items():
                 guide_rel_rows_html += f"""<tr><td><b>{v['title']}</b></td><td style="font-weight:600; color:#3730a3;">{v['badge']}</td><td>{v['market']}</td></tr>"""
@@ -2188,7 +2257,7 @@ with t2:
             """
             components.html(print_all_html, height=65)
             st.write(screen_table_html, unsafe_allow_html=True)
-            
+
             with st.expander("🌙 Посмотреть хронологический график смены Лунных накшатр на период"):
                 df_nak_screen = pd.DataFrame(nak_timeline)
                 df_nak_screen['Время (МСК)'] = df_nak_screen['dt'].dt.strftime('%d.%m.%Y %H:%M')
@@ -2199,16 +2268,16 @@ with t2:
     if 'planner_results' in st.session_state and len(st.session_state['planner_results']) > 0:
         st.markdown("---")
         st.subheader("🤖 Целевой ИИ-прогноз для будущей точки графика")
-        
+
         opts = {f"{r['_dt_iso'][:16].replace('T', ' ')} | АК: {r['_raw_ak_planet']} | AmK: {r['_raw_amk_planet']}": r for r in st.session_state['planner_results']}
         choice = st.selectbox("Выберите ротацию из таблицы:", list(opts.keys()))
-        
+
         if st.button("🧠 Рассчитать квантовый сценарий на эту точку"):
             row = opts[choice]
             ak_info = f"{row['_raw_ak_planet']} в градусе {deg_to_dms(row['_raw_ak_lon'] % 30)}"
             amk_info = f"{row['_raw_amk_planet']} в градусе {deg_to_dms(row['_raw_amk_lon'] % 30)}"
             rel_plan = get_mutual_relation(row['_raw_ak_lon'], row['_raw_amk_lon'])
-            
+
             if not GOOGLE_API_KEY:
                 st.error("⚠️ На сервере не настроен GOOGLE_API_KEY!")
             else:
@@ -2216,7 +2285,7 @@ with t2:
                     try:
                         genai.configure(api_key=GOOGLE_API_KEY)
                         model = genai.GenerativeModel('gemini-2.5-flash')
-                        
+
                         prompt_f = f"""
 Ты — профессиональный финансовый астролог и трейдер XAUUSD.
 Подготовь сухой аналитический отчет для будущей смены ротации карак: {choice}.
@@ -2246,13 +2315,15 @@ with t3:
     st.markdown("<p style='color: #cbd5e1; font-size: 0.95rem;'>Критические зоны слома ликвидности и аномальной волатильности на Золоте (4-я пада Рыб, Рака, Скорпиона).</p>", unsafe_allow_html=True)
 
     col_g1, col_g2 = st.columns(2)
-    with col_g1: g_start_date = st.date_input("Дата НАЧАЛА", datetime.now(), key="g_start")
-    with col_g2: g_end_date = st.date_input("Дата ОКОНЧАНИЯ", datetime.now() + timedelta(days=7), key="g_end")
+    with col_g1:
+        g_start_date = st.date_input("Дата НАЧАЛА", datetime.now(), key="g_start")
+    with col_g2:
+        g_end_date = st.date_input("Дата ОКОНЧАНИЯ", datetime.now() + timedelta(days=7), key="g_end")
 
     if st.button("🚀 СКАНИРОВАТЬ ДИАПАЗОН НА ГАНДАНТЫ", use_container_width=True):
         s_dt = datetime.combine(g_start_date, time(0, 0)) - timedelta(hours=3)
         e_dt = datetime.combine(g_end_date, time(23, 59)) - timedelta(hours=3)
-        
+
         with st.spinner("Сканирование эфемерид..."):
             g_events = scan_gandanta_range(s_dt, e_dt, step_hours=1)
 
@@ -2276,10 +2347,10 @@ with t3:
                 })
 
             df_export = pd.DataFrame(export_list)
-            
+
             st.markdown("<br>", unsafe_allow_html=True)
             st.subheader("📥 Экспорт данных для Max Pro Trader Hub")
-            
+
             col_csv, col_json = st.columns(2)
             with col_csv:
                 csv_bytes = df_export.to_csv(index=False).encode('utf-8')
@@ -2340,6 +2411,8 @@ with t3:
 
             html_g_table += "</tbody></table>"
             st.write(html_g_table.replace('\n', ''), unsafe_allow_html=True)
+
+
 with t4:
     st.markdown("### 👤 Персональные транзиты Джйотиш (Лахири)")
     profiles = _load_json_list(PROFILES_DB_PATH)
@@ -2353,9 +2426,19 @@ with t4:
             p_name = st.text_input("Имя / Позывной", placeholder="Например: Я или Юля", key="tr_p_name")
             c_d, c_t = st.columns(2)
             with c_d:
-                p_bdate = st.date_input("Дата рождения", value=pd.to_datetime("1985-05-15").date(), min_value=pd.to_datetime("1940-01-01").date(), key="tr_p_bdate")
+                p_bdate = st.date_input(
+                    "Дата рождения",
+                    value=pd.to_datetime("1985-05-15").date(),
+                    min_value=pd.to_datetime("1940-01-01").date(),
+                    key="tr_p_bdate"
+                )
             with c_t:
-                p_btime = st.time_input("Время рождения", value=pd.to_datetime("12:00").time(), step=60, key="tr_p_btime")
+                p_btime = st.time_input(
+                    "Время рождения",
+                    value=pd.to_datetime("12:00").time(),
+                    step=60,
+                    key="tr_p_btime"
+                )
             c_tz, c_city = st.columns([0.8, 1.2])
             with c_tz:
                 p_tz = st.number_input("Часовой пояс (UTC)", value=3.0, step=0.5, min_value=-12.0, max_value=14.0, key="tr_p_tz")
@@ -2481,7 +2564,6 @@ with t4:
                 ])
                 st.dataframe(tr_df, use_container_width=True, hide_index=True)
 
-            # Кнопки действий: Сохранить в журнал / Скопировать факты для ИИ / Печать
             b1, b2 = st.columns(2)
             with b1:
                 if st.button("💾 Сохранить этот расчёт в архив", use_container_width=True, key="tr_save_hist"):
@@ -2522,7 +2604,6 @@ with t4:
             with st.expander("👁️ Предпросмотр сводки фактов для ИИ"):
                 st.code(ai_facts_text, language="text")
 
-    # Архив сохранённых расчётов с удалением
     st.markdown("---")
     st.markdown("#### 🗂️ Архив сохранённых разборов транзитов")
     if history:
