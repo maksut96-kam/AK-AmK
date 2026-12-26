@@ -2063,10 +2063,9 @@ with t1:
 
     sambandha_html = f"""<div class="custom-metric-box" style="border-left:5px solid #8b5cf6; margin-bottom:20px;">
 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap;">
-<div class="widget-title" style="margin:0;">📐 ВЗАИМНАЯ САМБАНДХА (АК ↔ AmK): {rel_now['badge']}</div>
-<div style="color:#8b5cf6; font-weight:bold; font-size:1.1em;">{rel_now['title']}</div>
+<div class="widget-title" style="margin:0;">📐 ГЕОМЕТРИЯ КАРАК (АК ↔ AmK)</div>
+<div style="color:#8b5cf6; font-weight:bold; font-size:1.05em;">{rel_now['title']} • AmK в {rel_now['forward']}-м доме от АК</div>
 </div>
-<div style="font-size:0.95em; color:#cbd5e1; margin-top:8px;"><b>Влияние на Золото (XAUUSD):</b> {rel_now['market']}</div>
 {parivartana_block}
 {yuddha_block}
 </div>"""
@@ -2134,7 +2133,7 @@ with t1:
 2. СОЛНЦЕ (Главный управитель физического Золота): {sun_info}.
 3. ATMAKARAKA (АК - генеральный вектор рынка): {ak_info}.
 4. AMATYAKARAKA (AmK - механика толпы и реализация): {amk_info}.
-   * Взаимное положение АК ↔ AmK: {rel_now['title']} ({rel_now['badge']}). Влияние: {rel_now['market']}
+   * Взаимное положение АК ↔ AmK: {rel_now['title']} (AmK в {rel_now['forward']}-м доме от АК).
 5. РАХУ (Спекулятивный леверидж, аномалии и ложные пробои): В знаке {ZODIAC_SIGNS[int(rahu_row['Lon']/30) % 12]}, Статус к каракам: {rahu_row.get('Role', '-')}.
 6. САТУРН (Институциональное сопротивление/ликвидность): {sat_row['Planet']} ({sat_row['SpeedLabel']}) в {ZODIAC_SIGNS[int(sat_row['Lon']/30) % 12]}.
 
@@ -2286,7 +2285,7 @@ with t2:
                 if is_yud:
                     yud_html = f"""<div style="margin-top:4px; padding:3px 5px; background:rgba(239,68,68,0.2); border-left:3px solid #ef4444; border-radius:3px;"><span style="background:#ef4444; color:#fff; padding:1px 4px; border-radius:3px; font-weight:800; font-size:0.74em;">⚔️ KARAKA YUDDHA (Δ {deg_to_dms(yud_diff)})</span><br><span class="vec-desc" style="font-size:0.78em; color:#fca5a5;">Пилообразная волатильность с выносом стопов в обе стороны.</span></div>"""
 
-                rel_block = f"""<div style="font-size:0.86em; line-height:1.28;"><span style="background:#7c3aed; color:white; padding:2px 5px; border-radius:4px; font-weight:bold; font-size:0.78em;">{rel_info['badge']}</span> <b class="vec-title" style="color:#f1f5f9;">{rel_info['title']}</b><br><span class="vec-desc" style="color:#cbd5e1; font-size:0.82em;">{rel_info['market']}</span>{pari_html}{yud_html}</div>"""
+                rel_block = f"""<div style="font-size:0.86em; line-height:1.28;"><span style="background:#7c3aed; color:white; padding:2px 6px; border-radius:4px; font-weight:bold; font-size:0.82em;">{rel_info['title']}</span><br><span class="vec-desc" style="color:#94a3b8; font-size:0.8em;">AmK в {rel_info['forward']}-м доме от АК</span>{pari_html}{yud_html}</div>"""
 
                 results.append({
                     "⏱️ Дата / Время": dt_block,
@@ -2465,17 +2464,16 @@ with t2:
                     <tbody>{planets_yulia_rows_html}</tbody>
                 </table>
 
-                <h3>📚 Справочник взаимных аспектов (Самбандха) и кинематики встреч</h3>
+                <h3>📚 Памятка по кинематике встреч (Таран / Сдача / Перехват)</h3>
                 <table>
                     <thead>
                         <tr>
-                            <th style="width:20%;">Позиция / Сценарий</th>
+                            <th style="width:20%;">Сценарий</th>
                             <th style="width:25%;">Классификация</th>
-                            <th style="width:55%;">Поведение ликвидности, характер XAUUSD и практические правила</th>
+                            <th style="width:55%;">Механика сближения и практическое правило</th>
                         </tr>
                     </thead>
                     <tbody>
-                        {guide_rel_rows_html}
                         <tr><td><b>Лобовое схождение</b></td><td style="font-weight:600; color:#991b1b;">⚡ ТАРАН / СКВИЗ</td><td>Встречное движение (+V и -V или Vсближ ≥ 0.50°/сут). <b>Правило:</b> не входить по рынку на 1-й свече пробоя; ждать закрытия H1 и реакции на снятие ликвидности.</td></tr>
                         <tr><td><b>Сдача статуса</b></td><td style="font-weight:600; color:#92400e;">🥀 СДАЧА / ИСТОЩЕНИЕ</td><td>Ретро-лидер (-V) падает сквозь медленную/стационарную планету. <b>Правило:</b> не ждать тренда «по инерции», фиксировать прибыль ближе к целям, работать от границ диапазона.</td></tr>
                         <tr><td><b>Директный перехват</b></td><td style="font-weight:600; color:#065f46;">🚀 ИСТИННЫЙ ИМПУЛЬС</td><td>Классический прямой обгон (+V). <b>Правило:</b> работать по подтверждённому импульсу с опорой на структуру сессии.</td></tr>
@@ -2603,7 +2601,7 @@ with t2:
 Параметры:
 - АК: {ak_info}
 - AmK: {amk_info}
-- Взаимная Самбандха (АК-AmK): {rel_plan['title']} ({rel_plan['badge']}). Эффект: {rel_plan['market']}
+- Взаимное положение АК ↔ AmK: {rel_plan['title']} (AmK в {rel_plan['forward']}-м доме от АК)
 - Солнце (Золото): долгота {deg_to_dms(row['_raw_sun_lon'] % 30)}
 - Луна: долгота {deg_to_dms(row['_raw_moon_lon'] % 30)}
 - Раху: статус {row['_raw_rahu_role']}
