@@ -2,6 +2,7 @@ import swisseph as swe
 import streamlit as st
 from skyfield.api import load
 from datetime import datetime, timedelta, time
+from zoneinfo import ZoneInfo
 import pandas as pd
 import streamlit.components.v1 as components
 import math
@@ -116,8 +117,8 @@ def add_video_background(video_path="space_background.mp4"):
                 color: #f8fafc !important;
             }}
 
-            /* Основной текст */
-            div, p, span, small {{
+            /* Основной текст (исключаем иконки Streamlit Material Symbols, чтобы не вылезал текст arrow) */
+            div, p, small, span:not([data-testid="stIconMaterial"]):not([translate="no"]):not([class*="material"]) {{
                 font-family: 'Montserrat', sans-serif !important;
             }}
 
@@ -901,7 +902,7 @@ def format_cell(row, stat_windows=None):
                 )
                 break
 
-    return f"""<div style='font-size:1.12em; line-height:1.35; {bg_style}'><b>{P_ICONS.get(row['Planet'], row['Planet'])}</b> {speed_badge} | {Z_ICONS[ZODIAC_SIGNS[s_idx]]} {deg_str}{role_mark}{gandanta_mark}{extra_str}{stat_dur_badge}<br><span class='cell-nak' style='color:#38bdf8; font-weight:700; font-size:1.02em;'>{NAKSHATRAS[n_idx]}</span> ({NAK_LORDS[n_idx]})<br><span class='cell-sym' style='font-size:0.82em; color:#94a3b8;'>{NAK_TEXT_SYMBOLS[n_idx]}</span><br><span class='cell-pada' style='color:#64748b; font-size:0.82em; font-weight:600;'>Пада {pada} | Упр: {PADA_LORDS_MAP[nav_idx]}</span></div>"""
+    return f"""<div style='font-size:1.12em; line-height:1.35; {bg_style}'><b>{P_ICONS.get(row['Planet'], row['Planet'])}</b> {speed_badge} | {Z_ICONS[ZODIAC_SIGNS[s_idx]]} {deg_str}{role_mark}{gandanta_mark}{extra_str}{stat_dur_badge}<br><span class='cell-nak' style='color:#38bdf8; font-weight:700; font-size:1.02em;'>{NAKSHATRAS[n_idx]}</span> ({NAK_LORDS[n_idx]})<br><span class='cell-sym' style='font-size:0.82em; color:#94a3b8;'>{NAK_TEXT_SYMBOLS[n_idx]}</span><br><span class='cell-pada' style='color:#64748b; font-size:0.82em; font-weight:600;'>Пада {pada} | D9: <b class='cell-d9' style='color:#e2e8f0;'>{Z_ICONS[ZODIAC_SIGNS[nav_idx]]}</b> ({PADA_LORDS_MAP[nav_idx]})</span></div>"""
 
 
 def get_lunar_full_data(t_now):
@@ -1232,6 +1233,83 @@ def _save_json_list(path, items):
         json.dump(items, f, ensure_ascii=False, indent=2)
 
 
+COMMON_TIMEZONES = [
+    "Europe/Moscow",
+    "Europe/Kaliningrad",
+    "Europe/Samara",
+    "Asia/Yekaterinburg",
+    "Asia/Omsk",
+    "Asia/Novosibirsk",
+    "Asia/Krasnoyarsk",
+    "Asia/Irkutsk",
+    "Asia/Vladivostok",
+    "Europe/Minsk",
+    "Europe/Kyiv",
+    "Asia/Almaty",
+    "Asia/Tashkent",
+    "Europe/Berlin",
+    "Europe/London",
+    "Asia/Dubai",
+    "America/New_York",
+    "Вручную (UTC±)"
+]
+
+
+def _resolve_tz_offset(date_str, time_str, tz_name, fallback_offset=3.0):
+    """Определяет точное историческое смещение от UTC (в часах) на дату/время через IANA zoneinfo."""
+    if tz_name and tz_name != "Вручную (UTC±)":
+        try:
+            dt_naive = datetime.strptime(f"{date_str} {time_str}", "%Y-%m-%d %H:%M")
+            offset = dt_naive.replace(tzinfo=ZoneInfo(tz_name)).utcoffset()
+            if offset is not None:
+                return offset.total_seconds() / 3600.0
+        except Exception:
+            pass
+    return float(fallback_offset)
+
+
+def _load_all_profiles():
+    """Объединяет постоянные профили из st.secrets и локальные профили из JSON."""
+    combined = []
+    seen = {}
+
+    try:
+        secret_items = st.secrets.get("trader_profiles", [])
+    except Exception:
+        secret_items = []
+
+    for item in secret_items:
+        try:
+            prof = calculate_jyotish_natal(
+                name=str(item.get("name", "")).strip(),
+                birth_date_str=str(item.get("birth_date", "1985-04-16")).strip(),
+                birth_time_str=str(item.get("birth_time", "12:00")).strip(),
+                tz_offset=float(item.get("tz_offset", 3.0)),
+                lat=float(item.get("lat", 55.7558)),
+                lon_geo=float(item.get("lon_geo", 37.6173)),
+                city_label=str(item.get("city_label", "")).strip(),
+                tz_name=str(item.get("tz_name", "Europe/Moscow")).strip()
+            )
+            prof["from_secrets"] = True
+            seen[prof["name"].lower()] = len(combined)
+            combined.append(prof)
+        except Exception:
+            continue
+
+    for lp in _load_json_list(PROFILES_DB_PATH):
+        key = str(lp.get("name", "")).strip().lower()
+        if not key:
+            continue
+        lp["from_secrets"] = False
+        if key in seen:
+            combined[seen[key]] = lp
+        else:
+            seen[key] = len(combined)
+            combined.append(lp)
+
+    return combined
+
+
 def _deg_to_dms_str(deg_in_sign):
     d = int(deg_in_sign)
     m_full = (deg_in_sign - d) * 60.0
@@ -1255,13 +1333,14 @@ def _get_nakshatra_pada(sid_lon):
     return NAKSHATRAS_RU[nak_idx], pada
 
 
-def calculate_jyotish_natal(name, birth_date_str, birth_time_str, tz_offset, lat, lon_geo, city_label=""):
+def calculate_jyotish_natal(name, birth_date_str, birth_time_str, tz_offset, lat, lon_geo, city_label="", tz_name=""):
     swe.set_sid_mode(swe.SIDM_LAHIRI)
     flags = swe.FLG_SWIEPH | swe.FLG_SIDEREAL | swe.FLG_SPEED
 
+    actual_tz_offset = _resolve_tz_offset(birth_date_str, birth_time_str, tz_name, tz_offset)
     y, m, d = map(int, birth_date_str.split("-"))
     hh, mm = map(int, birth_time_str.split(":"))
-    utc_hour = (hh + mm / 60.0) - float(tz_offset)
+    utc_hour = (hh + mm / 60.0) - float(actual_tz_offset)
     t_ut = swe.julday(y, m, d, utc_hour)
 
     # Расчёт Лагны (сидерический Асцендент)
@@ -1364,7 +1443,8 @@ def calculate_jyotish_natal(name, birth_date_str, birth_time_str, tz_offset, lat
         "name": name.strip(),
         "birth_date": birth_date_str,
         "birth_time": birth_time_str,
-        "tz_offset": float(tz_offset),
+        "tz_offset": float(actual_tz_offset),
+        "tz_name": tz_name.strip() if tz_name else "",
         "lat": float(lat),
         "lon_geo": float(lon_geo),
         "city_label": city_label.strip(),
@@ -1382,7 +1462,13 @@ def calculate_trader_transits(profile, target_dt_msk, orb_conj=3.0, orb_opp=3.0)
     swe.set_sid_mode(swe.SIDM_LAHIRI)
     flags = swe.FLG_SWIEPH | swe.FLG_SIDEREAL | swe.FLG_SPEED
 
-    utc_hour = (target_dt_msk.hour + target_dt_msk.minute / 60.0 + target_dt_msk.second / 3600.0) - 3.0
+    msk_offset = _resolve_tz_offset(
+        target_dt_msk.strftime("%Y-%m-%d"),
+        target_dt_msk.strftime("%H:%M"),
+        "Europe/Moscow",
+        3.0
+    )
+    utc_hour = (target_dt_msk.hour + target_dt_msk.minute / 60.0 + target_dt_msk.second / 3600.0) - msk_offset
     t_ut = swe.julday(target_dt_msk.year, target_dt_msk.month, target_dt_msk.day, utc_hour)
 
     natal_planets = profile["planets"]
@@ -2219,6 +2305,7 @@ with t2:
                     td .cell-nak {{ color: #0369a1 !important; font-weight: 800 !important; }}
                     td .cell-sym {{ color: #334155 !important; font-size: 9pt !important; }}
                     td .cell-pada {{ color: #1e293b !important; font-weight: 600 !important; font-size: 9pt !important; }}
+                    td .cell-d9 {{ color: #0369a1 !important; font-weight: 800 !important; }}
                     td .cell-sub-warn {{ color: #991b1b !important; font-weight: 700 !important; }}
                     td .cell-stat {{ color: #92400e !important; font-weight: 800 !important; }}
                     td .vec-title {{ color: #000000 !important; font-weight: 800 !important; }}
@@ -2415,7 +2502,7 @@ with t3:
 
 with t4:
     st.markdown("### 👤 Персональные транзиты Джйотиш (Лахири)")
-    profiles = _load_json_list(PROFILES_DB_PATH)
+    profiles = _load_all_profiles()
     history = _load_json_list(TRANSITS_HISTORY_PATH)
 
     col_left, col_right = st.columns([1.05, 1.45])
@@ -2423,13 +2510,14 @@ with t4:
     with col_left:
         st.markdown("#### 1. Профили (создание / удаление)")
         with st.expander("➕ Добавить или обновить профиль", expanded=(len(profiles) == 0)):
-            p_name = st.text_input("Имя / Позывной", placeholder="Например: Я или Юля", key="tr_p_name")
+            p_name = st.text_input("Имя / Позывной", placeholder="Например: Макс, Юля или Евгений", key="tr_p_name")
             c_d, c_t = st.columns(2)
             with c_d:
                 p_bdate = st.date_input(
                     "Дата рождения",
-                    value=pd.to_datetime("1985-05-15").date(),
+                    value=pd.to_datetime("1985-04-16").date(),
                     min_value=pd.to_datetime("1940-01-01").date(),
+                    max_value=pd.to_datetime("2035-12-31").date(),
                     key="tr_p_bdate"
                 )
             with c_t:
@@ -2439,11 +2527,18 @@ with t4:
                     step=60,
                     key="tr_p_btime"
                 )
-            c_tz, c_city = st.columns([0.8, 1.2])
+            c_tz, c_city = st.columns([1.05, 0.95])
             with c_tz:
-                p_tz = st.number_input("Часовой пояс (UTC)", value=3.0, step=0.5, min_value=-12.0, max_value=14.0, key="tr_p_tz")
+                p_tz_name = st.selectbox("Часовой пояс (исторический)", COMMON_TIMEZONES, index=0, key="tr_p_tz_name")
             with c_city:
                 p_city = st.text_input("Город (метка)", placeholder="Москва", key="tr_p_city")
+
+            if p_tz_name == "Вручную (UTC±)":
+                p_tz = st.number_input("Смещение вручную (UTC)", value=3.0, step=0.5, min_value=-12.0, max_value=14.0, key="tr_p_tz")
+            else:
+                p_tz = _resolve_tz_offset(p_bdate.strftime("%Y-%m-%d"), p_btime.strftime("%H:%M"), p_tz_name, 3.0)
+                st.caption(f"⏱️ Авто-смещение на {p_bdate.strftime('%d.%m.%Y')}: **UTC{p_tz:+g}** ({p_tz_name})")
+
             c_lat, c_lon = st.columns(2)
             with c_lat:
                 p_lat = st.number_input("Широта (Lat)", value=55.7558, format="%.4f", key="tr_p_lat")
@@ -2461,23 +2556,29 @@ with t4:
                         tz_offset=p_tz,
                         lat=p_lat,
                         lon_geo=p_lon,
-                        city_label=p_city
+                        city_label=p_city,
+                        tz_name="" if p_tz_name == "Вручную (UTC±)" else p_tz_name
                     )
-                    profiles = [p for p in profiles if p["name"].lower() != new_prof["name"].lower()]
-                    profiles.append(new_prof)
-                    _save_json_list(PROFILES_DB_PATH, profiles)
-                    st.success(f"Профиль «{new_prof['name']}» сохранён.")
+                    local_profiles = _load_json_list(PROFILES_DB_PATH)
+                    local_profiles = [p for p in local_profiles if p["name"].lower() != new_prof["name"].lower()]
+                    local_profiles.append(new_prof)
+                    _save_json_list(PROFILES_DB_PATH, local_profiles)
+                    st.success(f"Профиль «{new_prof['name']}» сохранён (UTC{new_prof['tz_offset']:+g}).")
                     st.rerun()
 
         if profiles:
-            prof_names = [f"{p['name']} ({p['birth_date']} {p['birth_time']})" for p in profiles]
+            prof_names = [
+                f"{'🔒 ' if p.get('from_secrets') else ''}{p['name']} ({p['birth_date']} {p['birth_time']})"
+                for p in profiles
+            ]
             sel_idx = st.selectbox("Активный профиль", range(len(profiles)), format_func=lambda i: prof_names[i], key="tr_sel_prof")
             active_profile = profiles[sel_idx]
+            tz_badge = f" • {active_profile['tz_name']}" if active_profile.get("tz_name") else ""
 
             st.markdown(
                 f"""<div class="custom-metric-box" style="padding:12px; margin-bottom:10px;">
                 <div style="font-size:1.05em; font-weight:bold; color:#38bdf8;">{active_profile['name']}</div>
-                <div style="font-size:0.88em; color:#cbd5e1;">Рождение: {active_profile['birth_date']} {active_profile['birth_time']} (UTC{active_profile['tz_offset']:+g}) {active_profile.get('city_label', '')}</div>
+                <div style="font-size:0.88em; color:#cbd5e1;">Рождение: {active_profile['birth_date']} {active_profile['birth_time']} (UTC{active_profile['tz_offset']:+g}{tz_badge}) {active_profile.get('city_label', '')}</div>
                 <div style="font-size:0.88em; color:#f8fafc; margin-top:4px;">
                 <b>Лагна:</b> {active_profile['planets']['Lagna']['sign']} {active_profile['planets']['Lagna']['dms']} ({active_profile['planets']['Lagna']['nakshatra']})<br>
                 <b>Натал АК:</b> {PLANET_NAMES_RU.get(active_profile['natal_karakas'].get('AK', ''), '')} | <b>Натал AmK:</b> {PLANET_NAMES_RU.get(active_profile['natal_karakas'].get('AmK', ''), '')}
@@ -2499,14 +2600,43 @@ with t4:
                 st.dataframe(natal_df, use_container_width=True, hide_index=True)
 
             if st.button("🗑️ Удалить выбранный профиль", use_container_width=True, key="tr_del_prof"):
-                removed_name = active_profile["name"]
-                profiles = [p for i, p in enumerate(profiles) if i != sel_idx]
-                _save_json_list(PROFILES_DB_PATH, profiles)
-                st.warning(f"Профиль «{removed_name}» удалён.")
-                st.rerun()
+                if active_profile.get("from_secrets"):
+                    st.info("Этот профиль закреплён в Streamlit Secrets — чтобы удалить его, убери запись в настройках Secrets.")
+                else:
+                    removed_name = active_profile["name"]
+                    local_profiles = [p for p in _load_json_list(PROFILES_DB_PATH) if p["name"].lower() != removed_name.lower()]
+                    _save_json_list(PROFILES_DB_PATH, local_profiles)
+                    st.warning(f"Профиль «{removed_name}» удалён.")
+                    st.rerun()
         else:
             active_profile = None
             st.info("Пока нет сохранённых профилей. Добавь первый профиль выше.")
+
+        with st.expander("💾 Бэкап профилей и архива (JSON)"):
+            backup_payload = json.dumps(
+                {"profiles": _load_json_list(PROFILES_DB_PATH), "history": history},
+                ensure_ascii=False,
+                indent=2
+            ).encode("utf-8")
+            st.download_button(
+                "⬇️ Скачать резервную копию (JSON)",
+                data=backup_payload,
+                file_name="jaac_profiles_backup.json",
+                mime="application/json",
+                use_container_width=True
+            )
+            up_backup = st.file_uploader("⬆️ Загрузить копию (.json)", type=["json"], key="tr_backup_upload")
+            if up_backup is not None and st.button("📥 Восстановить из файла", use_container_width=True, key="tr_backup_apply"):
+                try:
+                    data_in = json.loads(up_backup.read().decode("utf-8"))
+                    if isinstance(data_in.get("profiles"), list):
+                        _save_json_list(PROFILES_DB_PATH, data_in["profiles"])
+                    if isinstance(data_in.get("history"), list):
+                        _save_json_list(TRANSITS_HISTORY_PATH, data_in["history"])
+                    st.success("База восстановлена.")
+                    st.rerun()
+                except Exception as e:
+                    st.error(f"Ошибка чтения JSON: {e}")
 
     with col_right:
         st.markdown("#### 2. Расчёт транзитов и выгрузка")
@@ -2514,7 +2644,13 @@ with t4:
             now_msk = pd.Timestamp.now(tz="Europe/Moscow").to_pydatetime().replace(tzinfo=None)
             c_td, c_tt, c_orb = st.columns([1.1, 0.9, 0.8])
             with c_td:
-                tr_date = st.date_input("Дата расчёта (МСК)", value=now_msk.date(), key="tr_calc_date")
+                tr_date = st.date_input(
+                    "Дата расчёта (МСК)",
+                    value=now_msk.date(),
+                    min_value=datetime(1940, 1, 1).date(),
+                    max_value=datetime(2050, 12, 31).date(),
+                    key="tr_calc_date"
+                )
             with c_tt:
                 tr_time = st.time_input("Время (МСК)", value=now_msk.time().replace(second=0, microsecond=0), step=60, key="tr_calc_time")
             with c_orb:
