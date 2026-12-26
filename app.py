@@ -1453,9 +1453,201 @@ def calculate_jyotish_natal(name, birth_date_str, birth_time_str, tz_offset, lat
     }
 
 
+KARAKA_RU_SHORT = {
+    "AK": "АК", "AmK": "AmK", "BK": "БК", "MK": "МК",
+    "PiK": "ПиК", "PK": "ПК", "GK": "ГК", "DK": "ДК"
+}
+EXALTATION_SIGNS = {"Sun": 0, "Moon": 1, "Mars": 9, "Mercury": 5, "Jupiter": 3, "Venus": 11, "Saturn": 6}
+DEBILITATION_SIGNS = {"Sun": 6, "Moon": 7, "Mars": 3, "Mercury": 11, "Jupiter": 9, "Venus": 5, "Saturn": 0}
+
+
 def _angular_diff(lon1, lon2):
     d = abs((lon1 - lon2) % 360.0)
     return 360.0 - d if d > 180.0 else d
+
+
+def _is_master_gandanta(lon):
+    """Master Trigger: критический коридор 28°30' Рака (118.5°) — 02°00' Льва (122.0°)."""
+    lon_n = lon % 360.0
+    return 118.5 <= lon_n <= 122.0
+
+
+def _build_natal_point_role(profile, n_code):
+    """Формирует полный статус натальной точки: Чара-карака • Управление домами (Экзальт./Паден./Обитель R)."""
+    if n_code == "Lagna":
+        return "Асцендент (1 дом)"
+
+    natal_planets = profile["planets"]
+    lagna_sign = natal_planets["Lagna"]["sign_idx"]
+    n_data = natal_planets[n_code]
+
+    karaka_tag = ""
+    for k_code, p_code in profile.get("natal_karakas", {}).items():
+        if p_code == n_code:
+            karaka_tag = KARAKA_RU_SHORT.get(k_code, k_code)
+            break
+
+    ruled_signs = SIGN_RULERS.get(n_code, [])
+    houses = sorted([((s_i - lagna_sign) % 12) + 1 for s_i in ruled_signs])
+    if houses:
+        lords_str = f"Упр. {', '.join(map(str, houses))}"
+    elif n_code in ["Rahu", "Ketu"]:
+        lords_str = "Узел"
+    else:
+        lords_str = ""
+
+    dignity_parts = []
+    s_idx = n_data.get("sign_idx", -1)
+    if EXALTATION_SIGNS.get(n_code) == s_idx:
+        dignity_parts.append("Экзальт.")
+    elif DEBILITATION_SIGNS.get(n_code) == s_idx:
+        dignity_parts.append("Паден.")
+    elif s_idx in ruled_signs:
+        dignity_parts.append("Обитель")
+
+    if n_data.get("retro") and n_code not in ["Rahu", "Ketu"]:
+        dignity_parts.append("R")
+
+    dignity_str = f" ({' '.join(dignity_parts)})" if dignity_parts else ""
+    parts = [p for p in [karaka_tag, lords_str] if p]
+    return (" • ".join(parts) + dignity_str).strip() or "—"
+
+
+def _jd_to_msk_dt(jd):
+    y, m, d, h_f = swe.revjul(jd)
+    dt_utc = datetime(y, m, d) + timedelta(seconds=int(round(h_f * 3600)))
+    try:
+        return dt_utc.replace(tzinfo=ZoneInfo("UTC")).astimezone(ZoneInfo("Europe/Moscow")).replace(tzinfo=None)
+    except Exception:
+        return dt_utc + timedelta(hours=3)
+
+
+def _calc_transit_lon_ut(jd, code, flags):
+    code_map = {
+        "Sun": swe.SUN, "Moon": swe.MOON, "Mars": swe.MARS,
+        "Mercury": swe.MERCURY, "Jupiter": swe.JUPITER,
+        "Venus": swe.VENUS, "Saturn": swe.SATURN, "Rahu": swe.TRUE_NODE
+    }
+    if code == "Ketu":
+        pos, _ = swe.calc_ut(jd, swe.TRUE_NODE, flags)
+        return (pos[0] + 180.0) % 360.0
+    pos, _ = swe.calc_ut(jd, code_map[code], flags)
+    return pos[0] % 360.0
+
+
+def _calc_transit_vector(t_ut, code, p_lon, p_speed, target_lon, flags):
+    """Определяет вектор аспекта: → Схождение, ← Расхождение или ⏸ Стационар."""
+    stat_ids = {
+        "Mercury": swe.MERCURY, "Venus": swe.VENUS, "Mars": swe.MARS,
+        "Jupiter": swe.JUPITER, "Saturn": swe.SATURN
+    }
+    if code in stat_ids and abs(p_speed) <= STATIONARY_THRESHOLDS.get(stat_ids[code], 0.004):
+        return "⏸ Стационар"
+
+    dt_step = 0.005 if code == "Moon" else 0.05
+    curr_orb = _angular_diff(p_lon, target_lon)
+    next_lon = _calc_transit_lon_ut(t_ut + dt_step, code, flags)
+    next_orb = _angular_diff(next_lon, target_lon)
+    return "→ Схождение" if next_orb < curr_orb else "← Расхождение"
+
+
+def _calc_transit_period(t_ut, code, target_lon, orb_limit, flags):
+    """Рассчитывает точный коридор входа/выхода из орбиса и пики (с учётом ретроградных петель)."""
+    cfg_map = {
+        "Moon":    (1.0 / 24.0, 3.0,   0.0,   False),
+        "Sun":     (0.25,       15.0,  0.0,   False),
+        "Mercury": (0.5,        90.0,  45.0,  True),
+        "Venus":   (0.5,        140.0, 65.0,  True),
+        "Mars":    (1.0,        260.0, 120.0, True),
+        "Jupiter": (1.0,        380.0, 180.0, True),
+        "Saturn":  (1.0,        420.0, 210.0, True),
+        "Rahu":    (1.0,        250.0, 40.0,  True),
+        "Ketu":    (1.0,        250.0, 40.0,  True),
+    }
+    step, horizon, bridge_days, can_loop = cfg_map.get(code, (1.0, 120.0, 45.0, True))
+    n_steps = int(round(horizon / step))
+    jds = [t_ut + k * step for k in range(-n_steps, n_steps + 1)]
+    orbs = [_angular_diff(_calc_transit_lon_ut(jd, code, flags), target_lon) for jd in jds]
+
+    segs = []
+    in_seg = False
+    s_idx = 0
+    for i, val in enumerate(orbs):
+        if val <= orb_limit and not in_seg:
+            in_seg = True
+            s_idx = i
+        elif val > orb_limit and in_seg:
+            in_seg = False
+            segs.append((s_idx, i - 1))
+    if in_seg:
+        segs.append((s_idx, len(orbs) - 1))
+
+    center_idx = n_steps
+    cur_seg = None
+    for idx_s, (a, b) in enumerate(segs):
+        if a <= center_idx <= b:
+            cur_seg = idx_s
+            break
+    if cur_seg is None:
+        return "—"
+
+    seg_left = cur_seg
+    seg_right = cur_seg
+    if can_loop:
+        while seg_left > 0:
+            prev_end = segs[seg_left - 1][1]
+            cur_start = segs[seg_left][0]
+            if (jds[cur_start] - jds[prev_end]) <= bridge_days and max(orbs[prev_end:cur_start + 1]) <= 20.0:
+                seg_left -= 1
+            else:
+                break
+        while seg_right < len(segs) - 1:
+            cur_end = segs[seg_right][1]
+            next_start = segs[seg_right + 1][0]
+            if (jds[next_start] - jds[cur_end]) <= bridge_days and max(orbs[cur_end:next_start + 1]) <= 20.0:
+                seg_right += 1
+            else:
+                break
+
+    idx_start = segs[seg_left][0]
+    idx_end = segs[seg_right][1]
+
+    # Поиск точных пиков внутри коридора (включая множественные проходы при петле)
+    raw_peaks = []
+    for i in range(idx_start, idx_end + 1):
+        if orbs[i] <= orb_limit:
+            left_ok = (i == idx_start) or (orbs[i] <= orbs[i - 1])
+            right_ok = (i == idx_end) or (orbs[i] < orbs[i + 1])
+            if left_ok and right_ok:
+                raw_peaks.append((jds[i], orbs[i]))
+
+    min_sep = 0.2 if code == "Moon" else 15.0
+    exact_peaks = []
+    for p_jd, p_orb in raw_peaks:
+        if p_orb <= 0.40:
+            if exact_peaks and (p_jd - exact_peaks[-1][0]) < min_sep:
+                if p_orb < exact_peaks[-1][1]:
+                    exact_peaks[-1] = (p_jd, p_orb)
+            else:
+                exact_peaks.append((p_jd, p_orb))
+
+    if not exact_peaks:
+        best_i = min(range(idx_start, idx_end + 1), key=lambda k: orbs[k])
+        exact_peaks = [(jds[best_i], orbs[best_i])]
+
+    dt_start = _jd_to_msk_dt(jds[idx_start])
+    dt_end = _jd_to_msk_dt(jds[idx_end])
+    dt_peaks = [_jd_to_msk_dt(p[0]) for p in exact_peaks]
+
+    if code == "Moon":
+        return f"{dt_start.strftime('%d.%m.%Y %H:%M')} — {dt_end.strftime('%d.%m.%Y %H:%M')} (Пик: {dt_peaks[0].strftime('%d.%m %H:%M')})"
+
+    s_str = dt_start.strftime("%d.%m.%Y")
+    e_str = dt_end.strftime("%d.%m.%Y")
+    if len(dt_peaks) == 1:
+        return f"{s_str} — {e_str} (Пик: {dt_peaks[0].strftime('%d.%m.%Y')})"
+    peaks_str = ", ".join(p.strftime("%d.%m.%Y") for p in dt_peaks)
+    return f"{s_str} — {e_str} (Петля 🔄 • Пики: {peaks_str})"
 
 
 def calculate_trader_transits(profile, target_dt_msk, orb_conj=3.0, orb_opp=3.0):
@@ -1524,6 +1716,7 @@ def calculate_trader_transits(profile, target_dt_msk, orb_conj=3.0, orb_opp=3.0)
         h_lagna = ((s_idx - natal_lagna_sign) % 12) + 1
         h_moon = ((s_idx - natal_moon_sign) % 12) + 1
         is_gandanta = (s_idx in [3, 7, 11]) and (deg_s >= 26.6667)
+        is_master_gand = _is_master_gandanta(p_lon)
 
         if code in ["Sun", "Moon"]:
             motion = "Директ"
@@ -1548,39 +1741,54 @@ def calculate_trader_transits(profile, target_dt_msk, orb_conj=3.0, orb_opp=3.0)
             "speed": round(p_speed, 4),
             "motion": motion,
             "gandanta": is_gandanta,
+            "master_gandanta": is_master_gand,
             "market_role": "АК рынка" if code == market_ak else ("AmK рынка" if code == market_amk else "")
         })
 
         # Сверка точных аспектов/соединений к натальным точкам
         for n_code, n_data in natal_planets.items():
             diff = _angular_diff(p_lon, n_data["lon"])
-            role_tags = []
-            if n_code == natal_ak:
-                role_tags.append("Натальная АК")
-            if n_code == natal_amk:
-                role_tags.append("Натальная AmK")
-            if code == market_ak:
-                role_tags.append("Транзитная АК рынка")
-            if code == market_amk:
-                role_tags.append("Транзитная AmK рынка")
+            matched_aspect = None
+            aspect_orb = None
+            target_lon = None
+            orb_lim = orb_conj
 
             if diff <= orb_conj:
-                hits.append({
-                    "transit_planet": PLANET_NAMES_RU[code],
-                    "aspect": "Соединение (0°)",
-                    "natal_point": PLANET_NAMES_RU[n_code],
-                    "orb": round(diff, 2),
-                    "natal_house": n_data["house_from_lagna"],
-                    "tags": ", ".join(role_tags)
-                })
+                matched_aspect = "Соединение (0°)"
+                aspect_orb = diff
+                target_lon = n_data["lon"]
+                orb_lim = orb_conj
             elif abs(diff - 180.0) <= orb_opp:
+                matched_aspect = "Оппозиция (180°)"
+                aspect_orb = abs(diff - 180.0)
+                target_lon = (n_data["lon"] + 180.0) % 360.0
+                orb_lim = orb_opp
+
+            if matched_aspect:
+                natal_role = _build_natal_point_role(profile, n_code)
+                extra_tags = []
+                if code == market_ak:
+                    extra_tags.append("АК рынка")
+                elif code == market_amk:
+                    extra_tags.append("AmK рынка")
+                if is_master_gand or _is_master_gandanta(n_data["lon"]):
+                    extra_tags.append("🔥 Ганданта Рак–Лев")
+
+                full_role = natal_role + (f" | {', '.join(extra_tags)}" if extra_tags else "")
+                phase_tag = "🔥 Триггер" if aspect_orb <= 1.5 else ("⚡ Близко" if aspect_orb <= 2.0 else "Фон")
+                vector = _calc_transit_vector(t_ut, code, p_lon, p_speed, target_lon, flags)
+                period_str = _calc_transit_period(t_ut, code, target_lon, orb_lim, flags)
+
                 hits.append({
                     "transit_planet": PLANET_NAMES_RU[code],
-                    "aspect": "Оппозиция (180°)",
+                    "aspect": matched_aspect,
                     "natal_point": PLANET_NAMES_RU[n_code],
-                    "orb": round(abs(diff - 180.0), 2),
+                    "orb": round(aspect_orb, 2),
+                    "phase": phase_tag,
+                    "vector": vector,
+                    "period": period_str,
                     "natal_house": n_data["house_from_lagna"],
-                    "tags": ", ".join(role_tags)
+                    "tags": full_role
                 })
 
     hits.sort(key=lambda x: x["orb"])
@@ -1588,6 +1796,7 @@ def calculate_trader_transits(profile, target_dt_msk, orb_conj=3.0, orb_opp=3.0)
         "profile_id": profile["id"],
         "profile_name": profile["name"],
         "timestamp_msk": target_dt_msk.strftime("%Y-%m-%d %H:%M"),
+        "orb_limit": orb_conj,
         "market_ak": PLANET_NAMES_RU[market_ak],
         "market_amk": PLANET_NAMES_RU[market_amk],
         "natal_ak": PLANET_NAMES_RU.get(natal_ak, natal_ak),
@@ -1623,21 +1832,29 @@ def build_ai_facts_summary(profile, transit_res):
         extra = []
         if r["market_role"]:
             extra.append(r["market_role"])
-        if r["gandanta"]:
+        if r.get("master_gandanta"):
+            extra.append("MASTER ГАНДАНТА (Рак–Лев)")
+        elif r["gandanta"]:
             extra.append("ГАНДАНТА")
         extra_str = f" | {', '.join(extra)}" if extra else ""
         lines.append(
             f"- {r['planet_ru']} ({r['motion']}, {r['speed']:+.4f}°/сут): {r['sign']} {r['dms']} | Дом от Лагны: {r['house_lagna']}, от Луны: {r['house_moon']} | {r['nakshatra']} (пада {r['pada']}){extra_str}"
         )
 
+    orb_lim = transit_res.get("orb_limit", 3.0)
     lines.append("")
-    lines.append("ТОЧНЫЕ ТРАНЗИТНЫЕ СОЕДИНЕНИЯ И ОППОЗИЦИИ К НАТАЛЬНЫМ ТОЧКАМ (ОРБ <= 3°):")
+    lines.append(f"ТОЧНЫЕ ТРАНЗИТНЫЕ СОЕДИНЕНИЯ И ОППОЗИЦИИ К НАТАЛЬНЫМ ТОЧКАМ (ОРБ <= {orb_lim:g}°):")
     if transit_res["hits"]:
         for h in transit_res["hits"]:
-            tag_str = f" [{h['tags']}]" if h["tags"] else ""
-            lines.append(f"- Транзит {h['transit_planet']} — {h['aspect']} к Натал {h['natal_point']} (дом {h['natal_house']}, орб {h['orb']}°){tag_str}")
+            tag_str = f" | Роль: {h['tags']}" if h.get("tags") else ""
+            vec_str = f" | {h['vector']}" if h.get("vector") else ""
+            per_str = f" | Период: {h['period']}" if h.get("period") else ""
+            ph_str = f", {h['phase']}" if h.get("phase") else ""
+            lines.append(
+                f"- Транзит {h['transit_planet']} — {h['aspect']} к Натал {h['natal_point']} (дом {h['natal_house']}, орб {h['orb']}°{ph_str}){vec_str}{per_str}{tag_str}"
+            )
     else:
-        lines.append("- Точных соединений/оппозиций в пределах 3° нет.")
+        lines.append(f"- Точных соединений/оппозиций в пределах {orb_lim:g}° нет.")
 
     return "\n".join(lines)
 
@@ -1662,7 +1879,9 @@ def render_trader_transit_print_button(profile, transit_res):
         flags_txt = []
         if r["market_role"]:
             flags_txt.append(r["market_role"])
-        if r["gandanta"]:
+        if r.get("master_gandanta"):
+            flags_txt.append("🔥 MASTER ГАНДАНТА (Рак–Лев)")
+        elif r["gandanta"]:
             flags_txt.append("⚠️ ГАНДАНТА")
         tr_rows_html += f"""
         <tr>
@@ -1674,19 +1893,23 @@ def render_trader_transit_print_button(profile, transit_res):
             <td>{', '.join(flags_txt) if flags_txt else '—'}</td>
         </tr>"""
 
+    orb_lim_print = transit_res.get("orb_limit", 3.0)
     hits_rows_html = ""
     if transit_res["hits"]:
         for h in transit_res["hits"]:
+            orb_cell = f"{h['orb']}°" + (f"<br><small>{h['phase']}</small>" if h.get("phase") else "")
             hits_rows_html += f"""
             <tr>
                 <td><b>{h['transit_planet']}</b></td>
                 <td>{h['aspect']}</td>
-                <td><b>{h['natal_point']}</b> ({h['natal_house']} дом)</td>
-                <td>{h['orb']}°</td>
-                <td>{h['tags'] if h['tags'] else '—'}</td>
+                <td><b>{h['natal_point']}</b> ({h['natal_house']} д.)</td>
+                <td>{orb_cell}</td>
+                <td>{h.get('vector', '—')}</td>
+                <td>{h.get('period', '—')}</td>
+                <td>{h['tags'] if h.get('tags') else '—'}</td>
             </tr>"""
     else:
-        hits_rows_html = '<tr><td colspan="5">Точных соединений и оппозиций в орбе 3° не зафиксировано.</td></tr>'
+        hits_rows_html = f'<tr><td colspan="7">Точных соединений и оппозиций в орбе {orb_lim_print:g}° не зафиксировано.</td></tr>'
 
     print_html = f"""
     <!DOCTYPE html>
@@ -1713,9 +1936,9 @@ def render_trader_transit_print_button(profile, transit_res):
             <b>Дата/время транзитов (МСК):</b> {transit_res['timestamp_msk']} | <b>Натальные караки:</b> АК = {transit_res['natal_ak']}, AmK = {transit_res['natal_amk']} | <b>Рыночные караки:</b> АК = {transit_res['market_ak']}, AmK = {transit_res['market_amk']}
         </div>
 
-        <h2>1. Точные транзитные резонансы к натальной карте (орб ≤ 3°)</h2>
-        <table>
-            <thead><tr><th>Транзит</th><th>Аспект</th><th>Натальная точка</th><th>Орб</th><th>Статус / Роль</th></tr></thead>
+        <h2>1. Точные транзитные резонансы к натальной карте (орб ≤ {orb_lim_print:g}°)</h2>
+        <table style="font-size: 8.6pt;">
+            <thead><tr><th>Транзит</th><th>Аспект</th><th>Натальная точка</th><th>Орб</th><th>Вектор</th><th>Период действия</th><th>Статус / Роль</th></tr></thead>
             <tbody>{hits_rows_html}</tbody>
         </table>
 
@@ -2677,8 +2900,10 @@ with t4:
                         "Транзит": h["transit_planet"],
                         "Аспект": h["aspect"],
                         "Натальная точка": f"{h['natal_point']} ({h['natal_house']} дом)",
-                        "Орб": f"{h['orb']}°",
-                        "Роль / Статус": h["tags"] if h["tags"] else "—"
+                        "Орб": f"{h['orb']}° ({h.get('phase', 'Фон')})",
+                        "Вектор": h.get("vector", "—"),
+                        "Период действия": h.get("period", "—"),
+                        "Статус / Роль": h["tags"] if h.get("tags") else "—"
                     }
                     for h in transit_res["hits"]
                 ])
@@ -2694,7 +2919,12 @@ with t4:
                         "Дома (Лагна / Луна)": f"{r['house_lagna']} / {r['house_moon']}",
                         "Накшатра": f"{r['nakshatra']} (п.{r['pada']})",
                         "Движение": f"{r['motion']} ({r['speed']:+.3f}°/с)",
-                        "Маркеры": ", ".join([x for x in [r["market_role"], "ГАНДАНТА" if r["gandanta"] else ""] if x]) or "—"
+                        "Маркеры": ", ".join([
+                            x for x in [
+                                r["market_role"],
+                                "🔥 MASTER ГАНДАНТА (Рак–Лев)" if r.get("master_gandanta") else ("⚠️ ГАНДАНТА" if r["gandanta"] else "")
+                            ] if x
+                        ]) or "—"
                     }
                     for r in transit_res["transit_rows"]
                 ])
