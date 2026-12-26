@@ -2947,23 +2947,29 @@ with t4:
                 render_trader_transit_print_button(active_profile, transit_res)
 
             ai_facts_text = build_ai_facts_summary(active_profile, transit_res)
-            escaped_facts = json.dumps(ai_facts_text)
+            escaped_facts = json.dumps(ai_facts_text, ensure_ascii=False).replace("</", "<\\/")
             copy_btn_html = f"""
-            <button onclick='
-                navigator.clipboard.writeText({escaped_facts});
-                this.innerText = "✅ Факты скопированы в буфер обмена!";
-                this.style.borderColor = "#10b981";
-                this.style.color = "#10b981";
-                setTimeout(() => {{
-                    this.innerText = "📋 Скопировать факты транзитов для ИИ (1 клик)";
-                    this.style.borderColor = "#f59e0b";
-                    this.style.color = "#f8fafc";
-                }}, 2200);
-            ' style="width:100%; padding:11px 14px; background:rgba(245, 158, 11, 0.16); color:#f8fafc; border:1px solid #f59e0b; border-radius:8px; font-weight:600; cursor:pointer; font-size:0.95rem; margin-top:4px;">
+            <button id="copyAiBtn" onclick="copyAiFacts()" style="width:100%; padding:11px 14px; background:rgba(245, 158, 11, 0.16); color:#f8fafc; border:1px solid #f59e0b; border-radius:8px; font-weight:600; cursor:pointer; font-size:0.95rem; margin-top:4px; font-family:sans-serif;">
                 📋 Скопировать факты транзитов для ИИ (1 клик)
             </button>
+            <script>
+            const aiFactsData = {escaped_facts};
+            function copyAiFacts() {{
+                const btn = document.getElementById('copyAiBtn');
+                navigator.clipboard.writeText(aiFactsData).then(() => {{
+                    btn.innerText = "✅ Факты скопированы в буфер обмена!";
+                    btn.style.borderColor = "#10b981";
+                    btn.style.color = "#10b981";
+                    setTimeout(() => {{
+                        btn.innerText = "📋 Скопировать факты транзитов для ИИ (1 клик)";
+                        btn.style.borderColor = "#f59e0b";
+                        btn.style.color = "#f8fafc";
+                    }}, 2200);
+                }});
+            }}
+            </script>
             """
-            components.html(copy_btn_html, height=52)
+            components.html(copy_btn_html, height=56)
 
             with st.expander("👁️ Предпросмотр сводки фактов для ИИ"):
                 st.code(ai_facts_text, language="text")
@@ -2978,16 +2984,24 @@ with t4:
         hc1, hc2, hc3 = st.columns([1.2, 1.0, 0.8])
         with hc1:
             hist_facts = build_ai_facts_summary(sel_hist["profile"], sel_hist["result"])
-            esc_hist = json.dumps(hist_facts)
+            esc_hist = json.dumps(hist_facts, ensure_ascii=False).replace("</", "<\\/")
             components.html(f"""
-            <button onclick='
-                navigator.clipboard.writeText({esc_hist});
-                this.innerText = "✅ Скопировано из архива!";
-                setTimeout(() => {{ this.innerText = "📋 Копировать из архива для ИИ"; }}, 2000);
-            ' style="width:100%; padding:9px 12px; background:rgba(245, 158, 11, 0.14); color:#f8fafc; border:1px solid #f59e0b; border-radius:8px; font-weight:600; cursor:pointer; font-size:0.9rem;">
+            <button id="copyHistBtn" onclick="copyHistFacts()" style="width:100%; padding:9px 12px; background:rgba(245, 158, 11, 0.14); color:#f8fafc; border:1px solid #f59e0b; border-radius:8px; font-weight:600; cursor:pointer; font-size:0.9rem; font-family:sans-serif;">
                 📋 Копировать из архива для ИИ
             </button>
-            """, height=46)
+            <script>
+            const histFactsData = {esc_hist};
+            function copyHistFacts() {{
+                const btn = document.getElementById('copyHistBtn');
+                navigator.clipboard.writeText(histFactsData).then(() => {{
+                    btn.innerText = "✅ Скопировано из архива!";
+                    setTimeout(() => {{
+                        btn.innerText = "📋 Копировать из архива для ИИ";
+                    }}, 2000);
+                }});
+            }}
+            </script>
+            """, height=50)
         with hc2:
             render_trader_transit_print_button(sel_hist["profile"], sel_hist["result"])
         with hc3:
