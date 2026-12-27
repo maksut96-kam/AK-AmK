@@ -1650,6 +1650,88 @@ def _calc_transit_period(t_ut, code, target_lon, orb_limit, flags):
     return f"{s_str} — {e_str} (Петля 🔄 • Пики: {peaks_str})"
 
 
+def _calc_sign_transit_period(t_ut, code, current_sign_idx, flags):
+    """Рассчитывает период прохождения транзитной планеты по текущему знаку/дому (с учётом ретро-возвратов)."""
+    cfg_map = {
+        "Moon":    (1.0 / 24.0, 4.0,    0.0,   False),
+        "Sun":     (0.5,        42.0,   0.0,   False),
+        "Mercury": (0.5,        120.0,  42.0,  True),
+        "Venus":   (0.5,        180.0,  75.0,  True),
+        "Mars":    (1.0,        280.0,  150.0, True),
+        "Jupiter": (2.0,        650.0,  220.0, True),
+        "Saturn":  (3.0,        1250.0, 260.0, True),
+        "Rahu":    (2.0,        680.0,  65.0,  True),
+        "Ketu":    (2.0,        680.0,  65.0,  True),
+    }
+    step, horizon, bridge_days, can_loop = cfg_map.get(code, (1.0, 180.0, 60.0, True))
+    n_steps = int(round(horizon / step))
+    jds = [t_ut + k * step for k in range(-n_steps, n_steps + 1)]
+    in_sign = [int(_calc_transit_lon_ut(jd, code, flags) // 30) == current_sign_idx for jd in jds]
+
+    segs = []
+    active = False
+    s_i = 0
+    for i, flag in enumerate(in_sign):
+        if flag and not active:
+            active = True
+            s_i = i
+        elif not flag and active:
+            active = False
+            segs.append((s_i, i - 1))
+    if active:
+        segs.append((s_i, len(in_sign) - 1))
+
+    center_idx = n_steps
+    cur_seg = None
+    for idx_s, (a, b) in enumerate(segs):
+        if a <= center_idx <= b:
+            cur_seg = idx_s
+            break
+    if cur_seg is None:
+        return "—"
+
+    seg_left = cur_seg
+    seg_right = cur_seg
+    if can_loop:
+        while seg_left > 0:
+            prev_end = segs[seg_left - 1][1]
+            cur_start = segs[seg_left][0]
+            if (jds[cur_start] - jds[prev_end]) <= bridge_days:
+                seg_left -= 1
+            else:
+                break
+        while seg_right < len(segs) - 1:
+            cur_end = segs[seg_right][1]
+            next_start = segs[seg_right + 1][0]
+            if (jds[next_start] - jds[cur_end]) <= bridge_days:
+                seg_right += 1
+            else:
+                break
+
+    jd_start = jds[segs[seg_left][0]]
+    jd_end = jds[segs[seg_right][1]]
+
+    fine_step = (10.0 / 1440.0) if code == "Moon" else (0.25 if step <= 0.5 else 0.5)
+    probe = jd_start - fine_step
+    while probe >= jd_start - step and int(_calc_transit_lon_ut(probe, code, flags) // 30) == current_sign_idx:
+        jd_start = probe
+        probe -= fine_step
+
+    probe = jd_end + fine_step
+    while probe <= jd_end + step and int(_calc_transit_lon_ut(probe, code, flags) // 30) == current_sign_idx:
+        jd_end = probe
+        probe += fine_step
+
+    dt_start = _jd_to_msk_dt(jd_start)
+    dt_end = _jd_to_msk_dt(jd_end)
+
+    if code == "Moon":
+        return f"{dt_start.strftime('%d.%m.%Y %H:%M')} — {dt_end.strftime('%d.%m.%Y %H:%M')}"
+
+    loop_mark = " (петля 🔄)" if seg_left != seg_right else ""
+    return f"{dt_start.strftime('%d.%m.%Y')} — {dt_end.strftime('%d.%m.%Y')}{loop_mark}"
+
+
 def calculate_trader_transits(profile, target_dt_msk, orb_conj=3.0, orb_opp=3.0):
     swe.set_sid_mode(swe.SIDM_LAHIRI)
     flags = swe.FLG_SWIEPH | swe.FLG_SIDEREAL | swe.FLG_SPEED
@@ -1742,6 +1824,7 @@ def calculate_trader_transits(profile, target_dt_msk, orb_conj=3.0, orb_opp=3.0)
             "motion": motion,
             "gandanta": is_gandanta,
             "master_gandanta": is_master_gand,
+            "sign_period": _calc_sign_transit_period(t_ut, code, s_idx, flags),
             "market_role": "АК рынка" if code == market_ak else ("AmK рынка" if code == market_amk else "")
         })
 
@@ -1837,8 +1920,9 @@ def build_ai_facts_summary(profile, transit_res):
         elif r["gandanta"]:
             extra.append("ГАНДАНТА")
         extra_str = f" | {', '.join(extra)}" if extra else ""
+        period_str = f" | Период в знаке: {r['sign_period']}" if r.get("sign_period") else ""
         lines.append(
-            f"- {r['planet_ru']} ({r['motion']}, {r['speed']:+.4f}°/сут): {r['sign']} {r['dms']} | Дом от Лагны: {r['house_lagna']}, от Луны: {r['house_moon']} | {r['nakshatra']} (пада {r['pada']}){extra_str}"
+            f"- {r['planet_ru']} ({r['motion']}, {r['speed']:+.4f}°/сут): {r['sign']} {r['dms']} | Дом от Лагны: {r['house_lagna']}, от Луны: {r['house_moon']} | {r['nakshatra']} (пада {r['pada']}){period_str}{extra_str}"
         )
 
     orb_lim = transit_res.get("orb_limit", 3.0)
@@ -1890,6 +1974,7 @@ def render_trader_transit_print_button(profile, transit_res):
             <td>{r['house_lagna']} от Лагны / {r['house_moon']} от Луны</td>
             <td>{r['nakshatra']} (п.{r['pada']})</td>
             <td>{r['motion']} ({r['speed']:+.3f}°/с)</td>
+            <td>{r.get('sign_period', '—')}</td>
             <td>{', '.join(flags_txt) if flags_txt else '—'}</td>
         </tr>"""
 
@@ -1943,8 +2028,8 @@ def render_trader_transit_print_button(profile, transit_res):
         </table>
 
         <h2>2. Текущие транзиты планет на {transit_res['timestamp_msk']} МСК</h2>
-        <table>
-            <thead><tr><th>Планета</th><th>Координаты</th><th>Положение в домах</th><th>Накшатра / Пада</th><th>Скорость</th><th>Маркеры</th></tr></thead>
+        <table style="font-size: 8.6pt;">
+            <thead><tr><th>Планета</th><th>Координаты</th><th>Положение в домах</th><th>Накшатра / Пада</th><th>Скорость</th><th>Период в знаке</th><th>Маркеры</th></tr></thead>
             <tbody>{tr_rows_html}</tbody>
         </table>
 
@@ -1965,20 +2050,58 @@ def render_trader_transit_print_button(profile, transit_res):
 
     b64 = base64.b64encode(print_html.encode("utf-8")).decode("utf-8")
     btn_html = f"""
-    <button onclick="
-        var win = window.open('', '_blank');
-        win.document.write(decodeURIComponent(escape(window.atob('{b64}'))));
-        win.document.close();
-        win.focus();
-        setTimeout(function(){{ win.print(); }}, 350);
-    " style="width:100%; padding:10px 14px; background:rgba(56, 189, 248, 0.16); color:#f8fafc; border:1px solid #38bdf8; border-radius:8px; font-weight:600; cursor:pointer; font-size:0.95rem;">
-        🖨️ Печать разбора транзитов (A4)
-    </button>
+    <!DOCTYPE html>
+    <html>
+    <head>
+    <meta charset="utf-8">
+    <style>
+        html, body {{ margin: 0; padding: 2px 2px 6px 2px; background: transparent; overflow: hidden; }}
+        .jaac-print-btn {{
+            width: 100%;
+            height: 48px;
+            box-sizing: border-box;
+            background: linear-gradient(135deg, rgba(30, 41, 59, 0.8), rgba(15, 23, 42, 0.9));
+            color: #38bdf8;
+            border: 1px solid rgba(56, 189, 248, 0.4);
+            border-radius: 10px;
+            padding: 0 20px;
+            font-family: 'Montserrat', -apple-system, BlinkMacSystemFont, sans-serif;
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease-in-out;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }}
+        .jaac-print-btn:hover {{
+            background: linear-gradient(135deg, rgba(56, 189, 248, 0.25), rgba(30, 41, 59, 0.9));
+            color: #ffffff;
+            border-color: #38bdf8;
+            box-shadow: 0 0 20px rgba(56, 189, 248, 0.6);
+            transform: translateY(-2px);
+        }}
+    </style>
+    </head>
+    <body>
+        <button class="jaac-print-btn" onclick="openTransitPrint()">🖨️ Печать разбора транзитов (A4)</button>
+        <script>
+        function openTransitPrint() {{
+            var win = window.open('', '_blank');
+            win.document.write(decodeURIComponent(escape(window.atob('{b64}'))));
+            win.document.close();
+            win.focus();
+            setTimeout(function(){{ win.print(); }}, 350);
+        }}
+        </script>
+    </body>
+    </html>
     """
-    components.html(btn_html, height=48)
+    components.html(btn_html, height=58)
 
 
-t1, t2, t3, t4 = st.tabs(["📊 ПРЯМОЙ ЭФИР", "📅 ПЛАНИРОВЩИК И СИНТЕЗ", "⚡ ГАНДАНТЫ", "👤 ТРАНЗИТЫ ТРЕЙДЕРА"])
+t1, t2, t3, t4 = st.tabs(["📊 ПРЯМОЙ ЭФИР", "📅 ПЛАНИРОВЩИК И СИНТЕЗ", "⚡ ГАНДАНТЫ", "👤 ТРАНЗИТЫ"])
 
 with t1:
     now_u = datetime.utcnow()
@@ -2726,11 +2849,95 @@ with t4:
     profiles = _load_all_profiles()
     history = _load_json_list(TRANSITS_HISTORY_PATH)
 
-    col_left, col_right = st.columns([1.05, 1.45])
+    now_msk = pd.Timestamp.now(tz="Europe/Moscow").to_pydatetime().replace(tzinfo=None)
+    if "tr_calc_date" not in st.session_state:
+        st.session_state["tr_calc_date"] = now_msk.date()
+    if "tr_calc_time" not in st.session_state:
+        st.session_state["tr_calc_time"] = now_msk.time().replace(second=0, microsecond=0)
 
-    with col_left:
-        st.markdown("#### 1. Профили (создание / удаление)")
-        with st.expander("➕ Добавить или обновить профиль", expanded=(len(profiles) == 0)):
+    active_profile = None
+
+    # ============================================================
+    # ЭТАЖ 1: ВЕРХНЯЯ ПАНЕЛЬ УПРАВЛЕНИЯ (ПРОФИЛЬ, ДАТА, ЗАПУСК)
+    # ============================================================
+    if profiles:
+        prof_names = [
+            f"{'🔒 ' if p.get('from_secrets') else ''}{p['name']} ({p['birth_date']} {p['birth_time']})"
+            for p in profiles
+        ]
+        c_p, c_td, c_tt, c_orb = st.columns([1.45, 0.95, 0.85, 0.75])
+        with c_p:
+            sel_idx = st.selectbox("Активный профиль", range(len(profiles)), format_func=lambda i: prof_names[i], key="tr_sel_prof")
+            active_profile = profiles[sel_idx]
+        with c_td:
+            tr_date = st.date_input(
+                "Дата расчёта (МСК)",
+                min_value=datetime(1940, 1, 1).date(),
+                max_value=datetime(2050, 12, 31).date(),
+                key="tr_calc_date"
+            )
+        with c_tt:
+            tr_time = st.time_input("Время (МСК)", step=60, key="tr_calc_time")
+        with c_orb:
+            tr_orb = st.number_input("Орб (°)", value=3.0, min_value=0.5, max_value=8.0, step=0.5, key="tr_calc_orb")
+
+        tz_badge = f" • {active_profile['tz_name']}" if active_profile.get("tz_name") else ""
+        c_card, c_run = st.columns([1.65, 1.0])
+        with c_card:
+            st.markdown(
+                f"""<div class="custom-metric-box" style="padding:14px 18px; margin-bottom:10px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                    <span style="font-size:1.1em; font-weight:bold; color:#38bdf8;">{active_profile['name']}</span>
+                    <span style="font-size:0.86em; color:#cbd5e1;">Рождение: {active_profile['birth_date']} {active_profile['birth_time']} (UTC{active_profile['tz_offset']:+g}{tz_badge}) {active_profile.get('city_label', '')}</span>
+                </div>
+                <div style="font-size:0.9em; color:#f8fafc; margin-top:6px;">
+                <b>Лагна:</b> {active_profile['planets']['Lagna']['sign']} {active_profile['planets']['Lagna']['dms']} ({active_profile['planets']['Lagna']['nakshatra']}) &nbsp;|&nbsp;
+                <b>Натал АК:</b> {PLANET_NAMES_RU.get(active_profile['natal_karakas'].get('AK', ''), '')} &nbsp;|&nbsp;
+                <b>Натал AmK:</b> {PLANET_NAMES_RU.get(active_profile['natal_karakas'].get('AmK', ''), '')}
+                </div>
+                </div>""",
+                unsafe_allow_html=True
+            )
+        with c_run:
+            st.markdown("<div style='height:4px;'></div>", unsafe_allow_html=True)
+            if st.button("🚀 Рассчитать / Пересчитать транзиты", use_container_width=True, key="tr_run_calc"):
+                with st.spinner("Расчёт транзитов, периодов в знаках и ретроградных петель..."):
+                    target_dt = pd.Timestamp.combine(tr_date, tr_time).to_pydatetime()
+                    calc_res = calculate_trader_transits(active_profile, target_dt, orb_conj=tr_orb, orb_opp=tr_orb)
+                    st.session_state["tr_last_result"] = calc_res
+                    st.session_state["tr_last_profile"] = active_profile
+                    st.session_state["tr_last_params"] = (
+                        active_profile["id"],
+                        target_dt.strftime("%Y-%m-%d %H:%M"),
+                        float(tr_orb)
+                    )
+            if "tr_last_result" in st.session_state:
+                st.caption(
+                    f"Показан срез: **{st.session_state['tr_last_profile']['name']}** • "
+                    f"{st.session_state['tr_last_result']['timestamp_msk']} МСК"
+                )
+            else:
+                st.caption("Расчёт запускается вручную по нажатию кнопки.")
+    else:
+        st.info("Пока нет сохранённых профилей. Добавь первый профиль в блоке управления ниже.")
+
+    # Свёрнутые утилиты в один ряд: Натальная карта + Управление профилями / Бэкап
+    u_left, u_right = st.columns(2)
+    with u_left:
+        if active_profile:
+            with st.expander("📋 Натальная карта профиля (D1 Раши)"):
+                natal_df = pd.DataFrame([
+                    {
+                        "Точка": active_profile["planets"][c]["planet_ru"] + (" (R)" if active_profile["planets"][c]["retro"] else ""),
+                        "Знак и градус": f"{active_profile['planets'][c]['sign']} {active_profile['planets'][c]['dms']}",
+                        "Дом": active_profile["planets"][c]["house_from_lagna"],
+                        "Накшатра": f"{active_profile['planets'][c]['nakshatra']} (п.{active_profile['planets'][c]['pada']})"
+                    }
+                    for c in ["Lagna", "Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu"]
+                ])
+                st.dataframe(natal_df, use_container_width=True, hide_index=True)
+    with u_right:
+        with st.expander("⚙️ Управление профилями (добавить / удалить / бэкап JSON)", expanded=(len(profiles) == 0)):
             p_name = st.text_input("Имя / Позывной", placeholder="Например: Макс, Юля или Евгений", key="tr_p_name")
             c_d, c_t = st.columns(2)
             with c_d:
@@ -2766,74 +2973,45 @@ with t4:
             with c_lon:
                 p_lon = st.number_input("Долгота (Lon)", value=37.6173, format="%.4f", key="tr_p_lon")
 
-            if st.button("💾 Рассчитать и сохранить профиль", use_container_width=True, key="tr_save_profile"):
-                if not p_name.strip():
-                    st.warning("Укажи имя профиля.")
-                else:
-                    new_prof = calculate_jyotish_natal(
-                        name=p_name,
-                        birth_date_str=p_bdate.strftime("%Y-%m-%d"),
-                        birth_time_str=p_btime.strftime("%H:%M"),
-                        tz_offset=p_tz,
-                        lat=p_lat,
-                        lon_geo=p_lon,
-                        city_label=p_city,
-                        tz_name="" if p_tz_name == "Вручную (UTC±)" else p_tz_name
-                    )
-                    local_profiles = _load_json_list(PROFILES_DB_PATH)
-                    local_profiles = [p for p in local_profiles if p["name"].lower() != new_prof["name"].lower()]
-                    local_profiles.append(new_prof)
-                    _save_json_list(PROFILES_DB_PATH, local_profiles)
-                    st.success(f"Профиль «{new_prof['name']}» сохранён (UTC{new_prof['tz_offset']:+g}).")
-                    st.rerun()
+            b_add, b_del = st.columns(2)
+            with b_add:
+                if st.button("💾 Рассчитать и сохранить", use_container_width=True, key="tr_save_profile"):
+                    if not p_name.strip():
+                        st.warning("Укажи имя профиля.")
+                    else:
+                        new_prof = calculate_jyotish_natal(
+                            name=p_name,
+                            birth_date_str=p_bdate.strftime("%Y-%m-%d"),
+                            birth_time_str=p_btime.strftime("%H:%M"),
+                            tz_offset=p_tz,
+                            lat=p_lat,
+                            lon_geo=p_lon,
+                            city_label=p_city,
+                            tz_name="" if p_tz_name == "Вручную (UTC±)" else p_tz_name
+                        )
+                        local_profiles = _load_json_list(PROFILES_DB_PATH)
+                        local_profiles = [p for p in local_profiles if p["name"].lower() != new_prof["name"].lower()]
+                        local_profiles.append(new_prof)
+                        _save_json_list(PROFILES_DB_PATH, local_profiles)
+                        st.success(f"Профиль «{new_prof['name']}» сохранён (UTC{new_prof['tz_offset']:+g}).")
+                        st.rerun()
+            with b_del:
+                if active_profile and st.button("🗑️ Удалить активный", use_container_width=True, key="tr_del_prof"):
+                    if active_profile.get("from_secrets"):
+                        st.info("Этот профиль закреплён в Streamlit Secrets — удаляй его в настройках Secrets.")
+                    else:
+                        removed_name = active_profile["name"]
+                        local_profiles = [p for p in _load_json_list(PROFILES_DB_PATH) if p["name"].lower() != removed_name.lower()]
+                        _save_json_list(PROFILES_DB_PATH, local_profiles)
+                        if st.session_state.get("tr_last_profile", {}).get("id") == active_profile["id"]:
+                            st.session_state.pop("tr_last_result", None)
+                            st.session_state.pop("tr_last_profile", None)
+                            st.session_state.pop("tr_last_params", None)
+                        st.warning(f"Профиль «{removed_name}» удалён.")
+                        st.rerun()
 
-        if profiles:
-            prof_names = [
-                f"{'🔒 ' if p.get('from_secrets') else ''}{p['name']} ({p['birth_date']} {p['birth_time']})"
-                for p in profiles
-            ]
-            sel_idx = st.selectbox("Активный профиль", range(len(profiles)), format_func=lambda i: prof_names[i], key="tr_sel_prof")
-            active_profile = profiles[sel_idx]
-            tz_badge = f" • {active_profile['tz_name']}" if active_profile.get("tz_name") else ""
-
-            st.markdown(
-                f"""<div class="custom-metric-box" style="padding:12px; margin-bottom:10px;">
-                <div style="font-size:1.05em; font-weight:bold; color:#38bdf8;">{active_profile['name']}</div>
-                <div style="font-size:0.88em; color:#cbd5e1;">Рождение: {active_profile['birth_date']} {active_profile['birth_time']} (UTC{active_profile['tz_offset']:+g}{tz_badge}) {active_profile.get('city_label', '')}</div>
-                <div style="font-size:0.88em; color:#f8fafc; margin-top:4px;">
-                <b>Лагна:</b> {active_profile['planets']['Lagna']['sign']} {active_profile['planets']['Lagna']['dms']} ({active_profile['planets']['Lagna']['nakshatra']})<br>
-                <b>Натал АК:</b> {PLANET_NAMES_RU.get(active_profile['natal_karakas'].get('AK', ''), '')} | <b>Натал AmK:</b> {PLANET_NAMES_RU.get(active_profile['natal_karakas'].get('AmK', ''), '')}
-                </div>
-                </div>""",
-                unsafe_allow_html=True
-            )
-
-            with st.expander("📋 Натальная карта профиля (D1 Раши)"):
-                natal_df = pd.DataFrame([
-                    {
-                        "Точка": active_profile["planets"][c]["planet_ru"] + (" (R)" if active_profile["planets"][c]["retro"] else ""),
-                        "Знак и градус": f"{active_profile['planets'][c]['sign']} {active_profile['planets'][c]['dms']}",
-                        "Дом": active_profile["planets"][c]["house_from_lagna"],
-                        "Накшатра": f"{active_profile['planets'][c]['nakshatra']} (п.{active_profile['planets'][c]['pada']})"
-                    }
-                    for c in ["Lagna", "Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu"]
-                ])
-                st.dataframe(natal_df, use_container_width=True, hide_index=True)
-
-            if st.button("🗑️ Удалить выбранный профиль", use_container_width=True, key="tr_del_prof"):
-                if active_profile.get("from_secrets"):
-                    st.info("Этот профиль закреплён в Streamlit Secrets — чтобы удалить его, убери запись в настройках Secrets.")
-                else:
-                    removed_name = active_profile["name"]
-                    local_profiles = [p for p in _load_json_list(PROFILES_DB_PATH) if p["name"].lower() != removed_name.lower()]
-                    _save_json_list(PROFILES_DB_PATH, local_profiles)
-                    st.warning(f"Профиль «{removed_name}» удалён.")
-                    st.rerun()
-        else:
-            active_profile = None
-            st.info("Пока нет сохранённых профилей. Добавь первый профиль выше.")
-
-        with st.expander("💾 Бэкап профилей и архива (JSON)"):
+            st.markdown("---")
+            st.caption("💾 Резервная копия локальных профилей и архива (JSON)")
             backup_payload = json.dumps(
                 {"profiles": _load_json_list(PROFILES_DB_PATH), "history": history},
                 ensure_ascii=False,
@@ -2859,99 +3037,124 @@ with t4:
                 except Exception as e:
                     st.error(f"Ошибка чтения JSON: {e}")
 
-    with col_right:
-        st.markdown("#### 2. Расчёт транзитов и выгрузка")
+    # ============================================================
+    # ЭТАЖ 2: РАБОЧАЯ ЗОНА РАСЧЁТА (100% ШИРИНЫ, ПОСЛЕ НАЖАТИЯ КНОПКИ)
+    # ============================================================
+    st.markdown("---")
+    if "tr_last_result" in st.session_state and "tr_last_profile" in st.session_state:
+        transit_res = st.session_state["tr_last_result"]
+        res_profile = st.session_state["tr_last_profile"]
+
         if active_profile:
-            now_msk = pd.Timestamp.now(tz="Europe/Moscow").to_pydatetime().replace(tzinfo=None)
-            c_td, c_tt, c_orb = st.columns([1.1, 0.9, 0.8])
-            with c_td:
-                tr_date = st.date_input(
-                    "Дата расчёта (МСК)",
-                    value=now_msk.date(),
-                    min_value=datetime(1940, 1, 1).date(),
-                    max_value=datetime(2050, 12, 31).date(),
-                    key="tr_calc_date"
-                )
-            with c_tt:
-                tr_time = st.time_input("Время (МСК)", value=now_msk.time().replace(second=0, microsecond=0), step=60, key="tr_calc_time")
-            with c_orb:
-                tr_orb = st.number_input("Орб (°)", value=3.0, min_value=0.5, max_value=8.0, step=0.5, key="tr_calc_orb")
-
-            target_dt = pd.Timestamp.combine(tr_date, tr_time).to_pydatetime()
-            transit_res = calculate_trader_transits(active_profile, target_dt, orb_conj=tr_orb, orb_opp=tr_orb)
-
-            st.markdown(
-                f"""<div class="custom-metric-box" style="padding:12px; margin-bottom:12px;">
-                <div style="font-size:0.95em; color:#94a3b8;">Срез на <b style="color:#f8fafc;">{transit_res['timestamp_msk']} МСК</b></div>
-                <div style="font-size:0.95em; color:#f8fafc; margin-top:4px;">
-                <b>Караки рынка сейчас:</b> АК = <span style="color:#38bdf8;">{transit_res['market_ak']}</span> | AmK = <span style="color:#f59e0b;">{transit_res['market_amk']}</span><br>
-                <b>Караки профиля:</b> АК = {transit_res['natal_ak']} | AmK = {transit_res['natal_amk']}
-                </div>
-                </div>""",
-                unsafe_allow_html=True
+            cur_params = (
+                active_profile["id"],
+                pd.Timestamp.combine(tr_date, tr_time).strftime("%Y-%m-%d %H:%M"),
+                float(tr_orb)
             )
+            if cur_params != st.session_state.get("tr_last_params"):
+                st.warning(
+                    f"ℹ️ Параметры выше изменены. Сейчас ниже показан расчёт для «{res_profile['name']}» "
+                    f"на {transit_res['timestamp_msk']} МСК — нажми «🚀 Рассчитать / Пересчитать транзиты» для обновления."
+                )
 
-            st.markdown("**🎯 Точные транзитные резонансы к натальной карте:**")
-            if transit_res["hits"]:
-                hits_df = pd.DataFrame([
-                    {
-                        "Транзит": h["transit_planet"],
-                        "Аспект": h["aspect"],
-                        "Натальная точка": f"{h['natal_point']} ({h['natal_house']} дом)",
-                        "Орб": f"{h['orb']}° ({h.get('phase', 'Фон')})",
-                        "Вектор": h.get("vector", "—"),
-                        "Период действия": h.get("period", "—"),
-                        "Статус / Роль": h["tags"] if h.get("tags") else "—"
-                    }
-                    for h in transit_res["hits"]
-                ])
-                st.dataframe(hits_df, use_container_width=True, hide_index=True)
-            else:
-                st.caption("Точных соединений и оппозиций в заданном орбе нет.")
+        st.markdown(
+            f"""<div class="custom-metric-box" style="padding:12px 18px; margin-bottom:14px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; font-size:0.95em;">
+                <div>Срез на <b style="color:#f8fafc;">{transit_res['timestamp_msk']} МСК</b> &nbsp;•&nbsp; Профиль: <b style="color:#38bdf8;">{res_profile['name']}</b></div>
+                <div><b>Караки рынка:</b> АК = <span style="color:#38bdf8;">{transit_res['market_ak']}</span> | AmK = <span style="color:#f59e0b;">{transit_res['market_amk']}</span> &nbsp;•&nbsp; <b>Профиль:</b> АК = {transit_res['natal_ak']} | AmK = {transit_res['natal_amk']}</div>
+            </div>
+            </div>""",
+            unsafe_allow_html=True
+        )
 
-            with st.expander("🪐 Полная таблица транзитов на выбранное время", expanded=True):
-                tr_df = pd.DataFrame([
-                    {
-                        "Планета": r["planet_ru"],
-                        "Знак и градус": f"{r['sign']} {r['dms']}",
-                        "Дома (Лагна / Луна)": f"{r['house_lagna']} / {r['house_moon']}",
-                        "Накшатра": f"{r['nakshatra']} (п.{r['pada']})",
-                        "Движение": f"{r['motion']} ({r['speed']:+.3f}°/с)",
-                        "Маркеры": ", ".join([
-                            x for x in [
-                                r["market_role"],
-                                "🔥 MASTER ГАНДАНТА (Рак–Лев)" if r.get("master_gandanta") else ("⚠️ ГАНДАНТА" if r["gandanta"] else "")
-                            ] if x
-                        ]) or "—"
-                    }
-                    for r in transit_res["transit_rows"]
-                ])
-                st.dataframe(tr_df, use_container_width=True, hide_index=True)
+        st.markdown("**🎯 Точные транзитные резонансы к натальной карте:**")
+        if transit_res["hits"]:
+            hits_df = pd.DataFrame([
+                {
+                    "Транзит": h["transit_planet"],
+                    "Аспект": h["aspect"],
+                    "Натальная точка": f"{h['natal_point']} ({h['natal_house']} дом)",
+                    "Орб": f"{h['orb']}° ({h.get('phase', 'Фон')})",
+                    "Вектор": h.get("vector", "—"),
+                    "Период действия": h.get("period", "—"),
+                    "Статус / Роль": h["tags"] if h.get("tags") else "—"
+                }
+                for h in transit_res["hits"]
+            ])
+            st.dataframe(hits_df, use_container_width=True, hide_index=True)
+        else:
+            st.caption("Точных соединений и оппозиций в заданном орбе нет.")
 
-            b1, b2 = st.columns(2)
-            with b1:
-                if st.button("💾 Сохранить этот расчёт в архив", use_container_width=True, key="tr_save_hist"):
-                    entry = {
-                        "id": f"{active_profile['id']}_{transit_res['timestamp_msk'].replace(' ', '_').replace(':', '-')}",
-                        "saved_at": pd.Timestamp.now(tz="Europe/Moscow").strftime("%Y-%m-%d %H:%M"),
-                        "profile": active_profile,
-                        "result": transit_res
-                    }
-                    history = [h for h in history if h["id"] != entry["id"]]
-                    history.insert(0, entry)
-                    _save_json_list(TRANSITS_HISTORY_PATH, history)
-                    st.success("Разбор сохранён в локальный архив.")
-                    st.rerun()
+        with st.expander("🪐 Полная таблица транзитов на выбранное время", expanded=True):
+            tr_df = pd.DataFrame([
+                {
+                    "Планета": r["planet_ru"],
+                    "Знак и градус": f"{r['sign']} {r['dms']}",
+                    "Дома (Лагна / Луна)": f"{r['house_lagna']} / {r['house_moon']}",
+                    "Накшатра": f"{r['nakshatra']} (п.{r['pada']})",
+                    "Движение": f"{r['motion']} ({r['speed']:+.3f}°/с)",
+                    "Период в знаке / доме": r.get("sign_period", "—"),
+                    "Маркеры": ", ".join([
+                        x for x in [
+                            r["market_role"],
+                            "🔥 MASTER ГАНДАНТА (Рак–Лев)" if r.get("master_gandanta") else ("⚠️ ГАНДАНТА" if r["gandanta"] else "")
+                        ] if x
+                    ]) or "—"
+                }
+                for r in transit_res["transit_rows"]
+            ])
+            st.dataframe(tr_df, use_container_width=True, hide_index=True)
 
-            with b2:
-                render_trader_transit_print_button(active_profile, transit_res)
+        b1, b2 = st.columns(2)
+        with b1:
+            if st.button("💾 Сохранить этот расчёт в архив", use_container_width=True, key="tr_save_hist"):
+                entry = {
+                    "id": f"{res_profile['id']}_{transit_res['timestamp_msk'].replace(' ', '_').replace(':', '-')}",
+                    "saved_at": pd.Timestamp.now(tz="Europe/Moscow").strftime("%Y-%m-%d %H:%M"),
+                    "profile": res_profile,
+                    "result": transit_res
+                }
+                history = [h for h in history if h["id"] != entry["id"]]
+                history.insert(0, entry)
+                _save_json_list(TRANSITS_HISTORY_PATH, history)
+                st.success("Разбор сохранён в локальный архив.")
+                st.rerun()
 
-            ai_facts_text = build_ai_facts_summary(active_profile, transit_res)
-            escaped_facts = json.dumps(ai_facts_text, ensure_ascii=False).replace("</", "<\\/")
-            copy_btn_html = f"""
-            <button id="copyAiBtn" onclick="copyAiFacts()" style="width:100%; padding:11px 14px; background:rgba(245, 158, 11, 0.16); color:#f8fafc; border:1px solid #f59e0b; border-radius:8px; font-weight:600; cursor:pointer; font-size:0.95rem; margin-top:4px; font-family:sans-serif;">
-                📋 Скопировать факты транзитов для ИИ (1 клик)
-            </button>
+        with b2:
+            render_trader_transit_print_button(res_profile, transit_res)
+
+        ai_facts_text = build_ai_facts_summary(res_profile, transit_res)
+        escaped_facts = json.dumps(ai_facts_text, ensure_ascii=False).replace("</", "<\\/")
+        copy_btn_html = f"""
+        <!DOCTYPE html>
+        <html>
+        <head>
+        <meta charset="utf-8">
+        <style>
+            html, body {{ margin: 0; padding: 2px 2px 6px 2px; background: transparent; overflow: hidden; }}
+            .jaac-copy-btn {{
+                width: 100%;
+                height: 46px;
+                box-sizing: border-box;
+                background: rgba(245, 158, 11, 0.16);
+                color: #f8fafc;
+                border: 1px solid #f59e0b;
+                border-radius: 10px;
+                font-family: 'Montserrat', -apple-system, BlinkMacSystemFont, sans-serif;
+                font-size: 0.95rem;
+                font-weight: 600;
+                cursor: pointer;
+                transition: all 0.25s ease-in-out;
+            }}
+            .jaac-copy-btn:hover {{
+                background: rgba(245, 158, 11, 0.28);
+                box-shadow: 0 0 16px rgba(245, 158, 11, 0.45);
+                transform: translateY(-2px);
+            }}
+        </style>
+        </head>
+        <body>
+            <button id="copyAiBtn" class="jaac-copy-btn" onclick="copyAiFacts()">📋 Скопировать факты транзитов для ИИ (1 клик)</button>
             <script>
             const aiFactsData = {escaped_facts};
             function copyAiFacts() {{
@@ -2968,12 +3171,19 @@ with t4:
                 }});
             }}
             </script>
-            """
-            components.html(copy_btn_html, height=56)
+        </body>
+        </html>
+        """
+        components.html(copy_btn_html, height=56)
 
-            with st.expander("👁️ Предпросмотр сводки фактов для ИИ"):
-                st.code(ai_facts_text, language="text")
+        with st.expander("👁️ Предпросмотр сводки фактов для ИИ"):
+            st.code(ai_facts_text, language="text")
+    elif profiles:
+        st.info("Выбери профиль, дату и время выше и нажми «🚀 Рассчитать / Пересчитать транзиты».")
 
+    # ============================================================
+    # ЭТАЖ 3: АРХИВ СОХРАНЁННЫХ РАЗБОРОВ
+    # ============================================================
     st.markdown("---")
     st.markdown("#### 🗂️ Архив сохранённых разборов транзитов")
     if history:
@@ -2986,22 +3196,50 @@ with t4:
             hist_facts = build_ai_facts_summary(sel_hist["profile"], sel_hist["result"])
             esc_hist = json.dumps(hist_facts, ensure_ascii=False).replace("</", "<\\/")
             components.html(f"""
-            <button id="copyHistBtn" onclick="copyHistFacts()" style="width:100%; padding:9px 12px; background:rgba(245, 158, 11, 0.14); color:#f8fafc; border:1px solid #f59e0b; border-radius:8px; font-weight:600; cursor:pointer; font-size:0.9rem; font-family:sans-serif;">
-                📋 Копировать из архива для ИИ
-            </button>
-            <script>
-            const histFactsData = {esc_hist};
-            function copyHistFacts() {{
-                const btn = document.getElementById('copyHistBtn');
-                navigator.clipboard.writeText(histFactsData).then(() => {{
-                    btn.innerText = "✅ Скопировано из архива!";
-                    setTimeout(() => {{
-                        btn.innerText = "📋 Копировать из архива для ИИ";
-                    }}, 2000);
-                }});
-            }}
-            </script>
-            """, height=50)
+            <!DOCTYPE html>
+            <html>
+            <head>
+            <meta charset="utf-8">
+            <style>
+                html, body {{ margin: 0; padding: 2px 2px 6px 2px; background: transparent; overflow: hidden; }}
+                .jaac-hist-copy {{
+                    width: 100%;
+                    height: 48px;
+                    box-sizing: border-box;
+                    background: rgba(245, 158, 11, 0.14);
+                    color: #f8fafc;
+                    border: 1px solid #f59e0b;
+                    border-radius: 10px;
+                    font-family: 'Montserrat', -apple-system, BlinkMacSystemFont, sans-serif;
+                    font-size: 0.92rem;
+                    font-weight: 600;
+                    cursor: pointer;
+                    transition: all 0.25s ease-in-out;
+                }}
+                .jaac-hist-copy:hover {{
+                    background: rgba(245, 158, 11, 0.28);
+                    box-shadow: 0 0 16px rgba(245, 158, 11, 0.45);
+                    transform: translateY(-2px);
+                }}
+            </style>
+            </head>
+            <body>
+                <button id="copyHistBtn" class="jaac-hist-copy" onclick="copyHistFacts()">📋 Копировать из архива для ИИ</button>
+                <script>
+                const histFactsData = {esc_hist};
+                function copyHistFacts() {{
+                    const btn = document.getElementById('copyHistBtn');
+                    navigator.clipboard.writeText(histFactsData).then(() => {{
+                        btn.innerText = "✅ Скопировано из архива!";
+                        setTimeout(() => {{
+                            btn.innerText = "📋 Копировать из архива для ИИ";
+                        }}, 2000);
+                    }});
+                }}
+                </script>
+            </body>
+            </html>
+            """, height=58)
         with hc2:
             render_trader_transit_print_button(sel_hist["profile"], sel_hist["result"])
         with hc3:
