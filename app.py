@@ -1460,6 +1460,90 @@ KARAKA_RU_SHORT = {
 EXALTATION_SIGNS = {"Sun": 0, "Moon": 1, "Mars": 9, "Mercury": 5, "Jupiter": 3, "Venus": 11, "Saturn": 6}
 DEBILITATION_SIGNS = {"Sun": 6, "Moon": 7, "Mars": 3, "Mercury": 11, "Jupiter": 9, "Venus": 5, "Saturn": 0}
 
+HOUSE_MEANINGS_RU = {
+    1: "Личность, тело, путь",
+    2: "Ресурсы, речь, семья",
+    3: "Усилия, навыки, связи",
+    4: "Дом, психика, комфорт",
+    5: "Интеллект, творчество, дети",
+    6: "Труд, вызовы, здоровье",
+    7: "Партнёрство, сделки, союз",
+    8: "Трансформация, кризисы, тайны",
+    9: "Удача, дхарма, наставники",
+    10: "Карьера, статус, реализация",
+    11: "Доходы, цели, окружение",
+    12: "Уединение, траты, освобождение"
+}
+
+PLANET_SIGNIFICATIONS_RU = {
+    "Lagna": "Точка отсчёта, воплощение",
+    "Sun": "Эго, воля, статус",
+    "Moon": "Психика, ум, эмоции",
+    "Mars": "Энергия, действие, логика",
+    "Mercury": "Интеллект, речь, сделки",
+    "Jupiter": "Мудрость, рост, удача",
+    "Venus": "Ценности, комфорт, гармония",
+    "Saturn": "Дисциплина, карма, время",
+    "Rahu": "Амбиции, масштаб, тренды",
+    "Ketu": "Интуиция, опыт, отсечение"
+}
+
+KARAKA_MEANINGS_RU = {
+    "AK": "АК — Душа, главная задача",
+    "AmK": "AmK — Карьера, реализация",
+    "BK": "БК — Наставники, опора",
+    "MK": "МК — Ум, дом, сердце",
+    "PiK": "ПиК — Отец, авторитет",
+    "PK": "ПК — Интеллект, проекты",
+    "GK": "ГК — Вызовы, конкуренция",
+    "DK": "ДК — Партнёр, союзы"
+}
+
+
+def _build_natal_table_rows(profile):
+    """Формирует строки натальной карты: Лагна -> Чара-караки по порядку -> Кету, с D9 и краткими значениями."""
+    planets = profile["planets"]
+    natal_karakas = profile.get("natal_karakas", {})
+
+    planet_to_karaka = {p_code: k_code for k_code, p_code in natal_karakas.items()}
+
+    ordered_codes = ["Lagna"]
+    for k_code in ["AK", "AmK", "BK", "MK", "PiK", "PK", "GK", "DK"]:
+        p_code = natal_karakas.get(k_code)
+        if p_code and p_code in planets and p_code not in ordered_codes:
+            ordered_codes.append(p_code)
+    for fallback_code in ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu"]:
+        if fallback_code in planets and fallback_code not in ordered_codes:
+            ordered_codes.append(fallback_code)
+
+    rows = []
+    for code in ordered_codes:
+        p = planets[code]
+        r_mark = " (R)" if p.get("retro") else ""
+        h_num = p.get("house_from_lagna", 1)
+        d9_sign = get_d9_info(p["lon"])["d9_sign"]
+
+        if code == "Lagna":
+            karaka_str = "Лагна (Асцендент)"
+        elif code == "Ketu":
+            karaka_str = "Мокша-карака — Итог, глубина"
+        else:
+            k_code = planet_to_karaka.get(code, "")
+            karaka_str = KARAKA_MEANINGS_RU.get(k_code, "—")
+
+        rows.append({
+            "Точка": f"{p['planet_ru']}{r_mark}",
+            "Карака / Роль": karaka_str,
+            "Функция планеты": PLANET_SIGNIFICATIONS_RU.get(code, "—"),
+            "Знак (D1)": p["sign"],
+            "Градус": p["dms"],
+            "Навамша (D9)": d9_sign,
+            "Дом": f"{h_num} — {HOUSE_MEANINGS_RU.get(h_num, '')}",
+            "Накшатра": p["nakshatra"],
+            "Пада": p["pada"]
+        })
+    return rows
+
 
 def _angular_diff(lon1, lon2):
     d = abs((lon1 - lon2) % 360.0)
@@ -1947,15 +2031,17 @@ def render_trader_transit_print_button(profile, transit_res):
     safe_name = _html.escape(str(profile.get('name', '')))
     safe_city = _html.escape(str(profile.get('city_label', '')))
     natal_rows_html = ""
-    for code in ["Lagna", "Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu"]:
-        p = profile["planets"][code]
-        r_mark = " (R)" if p["retro"] else ""
+    for nr in _build_natal_table_rows(profile):
         natal_rows_html += f"""
         <tr>
-            <td><b>{p['planet_ru']}{r_mark}</b></td>
-            <td>{p['sign']} {p['dms']}</td>
-            <td>{p['house_from_lagna']} дом</td>
-            <td>{p['nakshatra']} (п.{p['pada']})</td>
+            <td><b>{nr['Точка']}</b><br><span style="font-size:7.6pt; color:#475569;">{nr['Функция планеты']}</span></td>
+            <td>{nr['Карака / Роль']}</td>
+            <td>{nr['Знак (D1)']}</td>
+            <td style="white-space:nowrap;">{nr['Градус']}</td>
+            <td><b>{nr['Навамша (D9)']}</b></td>
+            <td>{nr['Дом']}</td>
+            <td>{nr['Накшатра']}</td>
+            <td style="text-align:center;">{nr['Пада']}</td>
         </tr>"""
 
     tr_rows_html = ""
@@ -2036,9 +2122,9 @@ def render_trader_transit_print_button(profile, transit_res):
             <b>Примечание:</b> если медленная планета или узел выходит из знака и возвращается обратно на ретрограде, сегменты объединяются в единый коридор с пометкой «(петля 🔄)». Для Луны выводятся дата и время (точность ~10 мин), для остальных планет — даты.
         </div>
 
-        <h2>3. Натальная карта (D1 Раши, Лахири)</h2>
-        <table>
-            <thead><tr><th>Точка</th><th>Координаты</th><th>Дом от Лагны</th><th>Накшатра / Пада</th></tr></thead>
+        <h2>3. Натальная карта (D1 Раши + D9 Навамша, Лахири)</h2>
+        <table style="font-size: 8.2pt;">
+            <thead><tr><th>Точка / Функция</th><th>Карака / Роль</th><th>Знак D1</th><th>Градус</th><th>D9</th><th>Дом (Сфера)</th><th>Накшатра</th><th>Пада</th></tr></thead>
             <tbody>{natal_rows_html}</tbody>
         </table>
 
@@ -2924,121 +3010,111 @@ with t4:
     else:
         st.info("Пока нет сохранённых профилей. Добавь первый профиль в блоке управления ниже.")
 
-    # Свёрнутые утилиты в один ряд: Натальная карта + Управление профилями / Бэкап
-    u_left, u_right = st.columns(2)
-    with u_left:
-        if active_profile:
-            with st.expander("📋 Натальная карта профиля (D1 Раши)"):
-                natal_df = pd.DataFrame([
-                    {
-                        "Точка": active_profile["planets"][c]["planet_ru"] + (" (R)" if active_profile["planets"][c]["retro"] else ""),
-                        "Знак и градус": f"{active_profile['planets'][c]['sign']} {active_profile['planets'][c]['dms']}",
-                        "Дом": active_profile["planets"][c]["house_from_lagna"],
-                        "Накшатра": f"{active_profile['planets'][c]['nakshatra']} (п.{active_profile['planets'][c]['pada']})"
-                    }
-                    for c in ["Lagna", "Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu", "Ketu"]
-                ])
-                st.dataframe(natal_df, use_container_width=True, hide_index=True)
-    with u_right:
-        with st.expander("⚙️ Управление профилями (добавить / удалить / бэкап JSON)", expanded=(len(profiles) == 0)):
-            p_name = st.text_input("Имя / Позывной", placeholder="Например: Макс, Юля или Евгений", key="tr_p_name")
-            c_d, c_t = st.columns(2)
-            with c_d:
-                p_bdate = st.date_input(
-                    "Дата рождения",
-                    value=pd.to_datetime("1985-04-16").date(),
-                    min_value=pd.to_datetime("1940-01-01").date(),
-                    max_value=pd.to_datetime("2035-12-31").date(),
-                    key="tr_p_bdate"
-                )
-            with c_t:
-                p_btime = st.time_input(
-                    "Время рождения",
-                    value=pd.to_datetime("12:00").time(),
-                    step=60,
-                    key="tr_p_btime"
-                )
-            c_tz, c_city = st.columns([1.05, 0.95])
-            with c_tz:
-                p_tz_name = st.selectbox("Часовой пояс (исторический)", COMMON_TIMEZONES, index=0, key="tr_p_tz_name")
-            with c_city:
-                p_city = st.text_input("Город (метка)", placeholder="Москва", key="tr_p_city")
+    # Натальная карта профиля на 100% ширины + Управление профилями под ней
+    if active_profile:
+        with st.expander("📋 Натальная карта профиля (D1 Раши + D9 Навамша)"):
+            natal_df = pd.DataFrame(_build_natal_table_rows(active_profile))
+            st.dataframe(natal_df, use_container_width=True, hide_index=True)
 
-            if p_tz_name == "Вручную (UTC±)":
-                p_tz = st.number_input("Смещение вручную (UTC)", value=3.0, step=0.5, min_value=-12.0, max_value=14.0, key="tr_p_tz")
-            else:
-                p_tz = _resolve_tz_offset(p_bdate.strftime("%Y-%m-%d"), p_btime.strftime("%H:%M"), p_tz_name, 3.0)
-                st.caption(f"⏱️ Авто-смещение на {p_bdate.strftime('%d.%m.%Y')}: **UTC{p_tz:+g}** ({p_tz_name})")
-
-            c_lat, c_lon = st.columns(2)
-            with c_lat:
-                p_lat = st.number_input("Широта (Lat)", value=55.7558, format="%.4f", key="tr_p_lat")
-            with c_lon:
-                p_lon = st.number_input("Долгота (Lon)", value=37.6173, format="%.4f", key="tr_p_lon")
-
-            b_add, b_del = st.columns(2)
-            with b_add:
-                if st.button("💾 Рассчитать и сохранить", use_container_width=True, key="tr_save_profile"):
-                    if not p_name.strip():
-                        st.warning("Укажи имя профиля.")
-                    else:
-                        new_prof = calculate_jyotish_natal(
-                            name=p_name,
-                            birth_date_str=p_bdate.strftime("%Y-%m-%d"),
-                            birth_time_str=p_btime.strftime("%H:%M"),
-                            tz_offset=p_tz,
-                            lat=p_lat,
-                            lon_geo=p_lon,
-                            city_label=p_city,
-                            tz_name="" if p_tz_name == "Вручную (UTC±)" else p_tz_name
-                        )
-                        local_profiles = _load_json_list(PROFILES_DB_PATH)
-                        local_profiles = [p for p in local_profiles if p["name"].lower() != new_prof["name"].lower()]
-                        local_profiles.append(new_prof)
-                        _save_json_list(PROFILES_DB_PATH, local_profiles)
-                        st.success(f"Профиль «{new_prof['name']}» сохранён (UTC{new_prof['tz_offset']:+g}).")
-                        st.rerun()
-            with b_del:
-                if active_profile and st.button("🗑️ Удалить активный", use_container_width=True, key="tr_del_prof"):
-                    if active_profile.get("from_secrets"):
-                        st.info("Этот профиль закреплён в Streamlit Secrets — удаляй его в настройках Secrets.")
-                    else:
-                        removed_name = active_profile["name"]
-                        local_profiles = [p for p in _load_json_list(PROFILES_DB_PATH) if p["name"].lower() != removed_name.lower()]
-                        _save_json_list(PROFILES_DB_PATH, local_profiles)
-                        if st.session_state.get("tr_last_profile", {}).get("id") == active_profile["id"]:
-                            st.session_state.pop("tr_last_result", None)
-                            st.session_state.pop("tr_last_profile", None)
-                            st.session_state.pop("tr_last_params", None)
-                        st.warning(f"Профиль «{removed_name}» удалён.")
-                        st.rerun()
-
-            st.markdown("---")
-            st.caption("💾 Резервная копия локальных профилей и архива (JSON)")
-            backup_payload = json.dumps(
-                {"profiles": _load_json_list(PROFILES_DB_PATH), "history": history},
-                ensure_ascii=False,
-                indent=2
-            ).encode("utf-8")
-            st.download_button(
-                "⬇️ Скачать резервную копию (JSON)",
-                data=backup_payload,
-                file_name="jaac_profiles_backup.json",
-                mime="application/json",
-                use_container_width=True
+    with st.expander("⚙️ Управление профилями (добавить / удалить / бэкап JSON)", expanded=(len(profiles) == 0)):
+        p_name = st.text_input("Имя / Позывной", placeholder="Например: Макс, Юля или Евгений", key="tr_p_name")
+        c_d, c_t = st.columns(2)
+        with c_d:
+            p_bdate = st.date_input(
+                "Дата рождения",
+                value=pd.to_datetime("1985-04-16").date(),
+                min_value=pd.to_datetime("1940-01-01").date(),
+                max_value=pd.to_datetime("2035-12-31").date(),
+                key="tr_p_bdate"
             )
-            up_backup = st.file_uploader("⬆️ Загрузить копию (.json)", type=["json"], key="tr_backup_upload")
-            if up_backup is not None and st.button("📥 Восстановить из файла", use_container_width=True, key="tr_backup_apply"):
-                try:
-                    data_in = json.loads(up_backup.read().decode("utf-8"))
-                    if isinstance(data_in.get("profiles"), list):
-                        _save_json_list(PROFILES_DB_PATH, data_in["profiles"])
-                    if isinstance(data_in.get("history"), list):
-                        _save_json_list(TRANSITS_HISTORY_PATH, data_in["history"])
-                    st.success("База восстановлена.")
+        with c_t:
+            p_btime = st.time_input(
+                "Время рождения",
+                value=pd.to_datetime("12:00").time(),
+                step=60,
+                key="tr_p_btime"
+            )
+        c_tz, c_city = st.columns([1.05, 0.95])
+        with c_tz:
+            p_tz_name = st.selectbox("Часовой пояс (исторический)", COMMON_TIMEZONES, index=0, key="tr_p_tz_name")
+        with c_city:
+            p_city = st.text_input("Город (метка)", placeholder="Москва", key="tr_p_city")
+
+        if p_tz_name == "Вручную (UTC±)":
+            p_tz = st.number_input("Смещение вручную (UTC)", value=3.0, step=0.5, min_value=-12.0, max_value=14.0, key="tr_p_tz")
+        else:
+            p_tz = _resolve_tz_offset(p_bdate.strftime("%Y-%m-%d"), p_btime.strftime("%H:%M"), p_tz_name, 3.0)
+            st.caption(f"⏱️ Авто-смещение на {p_bdate.strftime('%d.%m.%Y')}: **UTC{p_tz:+g}** ({p_tz_name})")
+
+        c_lat, c_lon = st.columns(2)
+        with c_lat:
+            p_lat = st.number_input("Широта (Lat)", value=55.7558, format="%.4f", key="tr_p_lat")
+        with c_lon:
+            p_lon = st.number_input("Долгота (Lon)", value=37.6173, format="%.4f", key="tr_p_lon")
+
+        b_add, b_del = st.columns(2)
+        with b_add:
+            if st.button("💾 Рассчитать и сохранить", use_container_width=True, key="tr_save_profile"):
+                if not p_name.strip():
+                    st.warning("Укажи имя профиля.")
+                else:
+                    new_prof = calculate_jyotish_natal(
+                        name=p_name,
+                        birth_date_str=p_bdate.strftime("%Y-%m-%d"),
+                        birth_time_str=p_btime.strftime("%H:%M"),
+                        tz_offset=p_tz,
+                        lat=p_lat,
+                        lon_geo=p_lon,
+                        city_label=p_city,
+                        tz_name="" if p_tz_name == "Вручную (UTC±)" else p_tz_name
+                    )
+                    local_profiles = _load_json_list(PROFILES_DB_PATH)
+                    local_profiles = [p for p in local_profiles if p["name"].lower() != new_prof["name"].lower()]
+                    local_profiles.append(new_prof)
+                    _save_json_list(PROFILES_DB_PATH, local_profiles)
+                    st.success(f"Профиль «{new_prof['name']}» сохранён (UTC{new_prof['tz_offset']:+g}).")
                     st.rerun()
-                except Exception as e:
-                    st.error(f"Ошибка чтения JSON: {e}")
+        with b_del:
+            if active_profile and st.button("🗑️ Удалить активный", use_container_width=True, key="tr_del_prof"):
+                if active_profile.get("from_secrets"):
+                    st.info("Этот профиль закреплён в Streamlit Secrets — удаляй его в настройках Secrets.")
+                else:
+                    removed_name = active_profile["name"]
+                    local_profiles = [p for p in _load_json_list(PROFILES_DB_PATH) if p["name"].lower() != removed_name.lower()]
+                    _save_json_list(PROFILES_DB_PATH, local_profiles)
+                    if st.session_state.get("tr_last_profile", {}).get("id") == active_profile["id"]:
+                        st.session_state.pop("tr_last_result", None)
+                        st.session_state.pop("tr_last_profile", None)
+                        st.session_state.pop("tr_last_params", None)
+                    st.warning(f"Профиль «{removed_name}» удалён.")
+                    st.rerun()
+
+        st.markdown("---")
+        st.caption("💾 Резервная копия локальных профилей и архива (JSON)")
+        backup_payload = json.dumps(
+            {"profiles": _load_json_list(PROFILES_DB_PATH), "history": history},
+            ensure_ascii=False,
+            indent=2
+        ).encode("utf-8")
+        st.download_button(
+            "⬇️ Скачать резервную копию (JSON)",
+            data=backup_payload,
+            file_name="jaac_profiles_backup.json",
+            mime="application/json",
+            use_container_width=True
+        )
+        up_backup = st.file_uploader("⬆️ Загрузить копию (.json)", type=["json"], key="tr_backup_upload")
+        if up_backup is not None and st.button("📥 Восстановить из файла", use_container_width=True, key="tr_backup_apply"):
+            try:
+                data_in = json.loads(up_backup.read().decode("utf-8"))
+                if isinstance(data_in.get("profiles"), list):
+                    _save_json_list(PROFILES_DB_PATH, data_in["profiles"])
+                if isinstance(data_in.get("history"), list):
+                    _save_json_list(TRANSITS_HISTORY_PATH, data_in["history"])
+                st.success("База восстановлена.")
+                st.rerun()
+            except Exception as e:
+                st.error(f"Ошибка чтения JSON: {e}")
 
     # ============================================================
     # ЭТАЖ 2: РАБОЧАЯ ЗОНА РАСЧЁТА (100% ШИРИНЫ, ПОСЛЕ НАЖАТИЯ КНОПКИ)
