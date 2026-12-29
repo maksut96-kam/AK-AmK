@@ -2729,6 +2729,514 @@ def render_trader_transit_print_button(profile, transit_res):
     components.html(btn_html, height=58)
 
 
+# ============================================================
+# 🔭 МОДУЛЬ «СТАРШИЙ КОНТЕКСТ D1 / H4» (XAUUSD)
+# ============================================================
+SENIOR_SWE_MAP = {
+    "Sun": swe.SUN,
+    "Moon": swe.MOON,
+    "Mars": swe.MARS,
+    "Mercury": swe.MERCURY,
+    "Jupiter": swe.JUPITER,
+    "Venus": swe.VENUS,
+    "Saturn": swe.SATURN,
+    "Rahu": swe.TRUE_NODE,
+}
+
+
+def _signed_angle_diff(angle_deg, target_deg):
+    return ((angle_deg - target_deg + 180.0) % 360.0) - 180.0
+
+
+def _mundane_aspect_orb_ut(jd, p1, p2, target_angle, flags):
+    lon1 = _calc_transit_lon_ut(jd, p1, flags)
+    lon2 = _calc_transit_lon_ut(jd, p2, flags)
+    if target_angle in (0.0, 180.0):
+        diff = _angular_diff(lon1, lon2)
+        return diff if target_angle == 0.0 else abs(diff - 180.0)
+    sep = (lon2 - lon1) % 360.0
+    return abs(_signed_angle_diff(sep, target_angle))
+
+
+def _calc_mundane_aspect_period(t_ut, p1, p2, target_angle, orb_limit, is_fast_h4, flags):
+    """Определяет окно действия и точные пики (с учётом ретро-петель) для мунданного аспекта двух планет."""
+    fast_set = {"Mercury", "Venus", "Sun"}
+    if is_fast_h4 or (p1 in fast_set) or (p2 in fast_set):
+        step, horizon, bridge_days, can_loop = 0.25, 75.0, 40.0, True
+    elif (p1 == "Mars") or (p2 == "Mars"):
+        step, horizon, bridge_days, can_loop = 0.5, 220.0, 120.0, True
+    else:
+        step, horizon, bridge_days, can_loop = 1.0, 340.0, 200.0, True
+
+    n_steps = int(round(horizon / step))
+    jds = [t_ut + k * step for k in range(-n_steps, n_steps + 1)]
+    orbs = [_mundane_aspect_orb_ut(jd, p1, p2, target_angle, flags) for jd in jds]
+
+    segs = []
+    in_seg = False
+    s_i = 0
+    for i, val in enumerate(orbs):
+        if val <= orb_limit and not in_seg:
+            in_seg = True
+            s_i = i
+        elif val > orb_limit and in_seg:
+            in_seg = False
+            segs.append((s_i, i - 1))
+    if in_seg:
+        segs.append((s_i, len(orbs) - 1))
+
+    center_idx = n_steps
+    cur_seg = None
+    for idx_s, (a, b) in enumerate(segs):
+        if a <= center_idx <= b:
+            cur_seg = idx_s
+            break
+    if cur_seg is None:
+        return "—", []
+
+    seg_left = cur_seg
+    seg_right = cur_seg
+    if can_loop:
+        while seg_left > 0:
+            prev_end = segs[seg_left - 1][1]
+            cur_start = segs[seg_left][0]
+            if (jds[cur_start] - jds[prev_end]) <= bridge_days and max(orbs[prev_end:cur_start + 1]) <= 18.0:
+                seg_left -= 1
+            else:
+                break
+        while seg_right < len(segs) - 1:
+            cur_end = segs[seg_right][1]
+            next_start = segs[seg_right + 1][0]
+            if (jds[next_start] - jds[cur_end]) <= bridge_days and max(orbs[cur_end:next_start + 1]) <= 18.0:
+                seg_right += 1
+            else:
+                break
+
+    idx_start = segs[seg_left][0]
+    idx_end = segs[seg_right][1]
+
+    raw_peaks = []
+    for i in range(idx_start, idx_end + 1):
+        if orbs[i] <= orb_limit:
+            left_ok = (i == idx_start) or (orbs[i] <= orbs[i - 1])
+            right_ok = (i == idx_end) or (orbs[i] < orbs[i + 1])
+            if left_ok and right_ok:
+                raw_peaks.append((jds[i], orbs[i]))
+
+    min_sep = 10.0 if is_fast_h4 else 20.0
+    exact_peaks = []
+    for p_jd, p_orb in raw_peaks:
+        if p_orb <= 0.45:
+            if exact_peaks and (p_jd - exact_peaks[-1][0]) < min_sep:
+                if p_orb < exact_peaks[-1][1]:
+                    exact_peaks[-1] = (p_jd, p_orb)
+            else:
+                exact_peaks.append((p_jd, p_orb))
+
+    if not exact_peaks:
+        best_i = min(range(idx_start, idx_end + 1), key=lambda k: orbs[k])
+        exact_peaks = [(jds[best_i], orbs[best_i])]
+
+    # Уточнение пиков до ~15-30 минут
+    refined_peaks_dt = []
+    fine_dt = 0.015 if is_fast_h4 else 0.05
+    for p_jd, _ in exact_peaks:
+        best_jd = p_jd
+        best_o = _mundane_aspect_orb_ut(p_jd, p1, p2, target_angle, flags)
+        probe = p_jd - step
+        while probe <= p_jd + step:
+            o_val = _mundane_aspect_orb_ut(probe, p1, p2, target_angle, flags)
+            if o_val < best_o:
+                best_o = o_val
+                best_jd = probe
+            probe += fine_dt
+        refined_peaks_dt.append(_jd_to_msk_dt(best_jd))
+
+    dt_start = _jd_to_msk_dt(jds[idx_start])
+    dt_end = _jd_to_msk_dt(jds[idx_end])
+    s_str = dt_start.strftime("%d.%m.%Y")
+    e_str = dt_end.strftime("%d.%m.%Y")
+
+    if len(refined_peaks_dt) == 1:
+        p_fmt = refined_peaks_dt[0].strftime("%d.%m.%Y %H:%M") if is_fast_h4 else refined_peaks_dt[0].strftime("%d.%m.%Y")
+        return f"{s_str} — {e_str} (Пик: {p_fmt})", [p_fmt]
+
+    p_list = [p.strftime("%d.%m.%Y") for p in refined_peaks_dt]
+    return f"{s_str} — {e_str} (Петля 🔄 • Пики: {', '.join(p_list)})", p_list
+
+
+def _find_next_boundary_ut(t_ut, code, unit_deg, step_days, max_days, flags):
+    """Находит ближайший переход планеты через границу шага unit_deg (знак=30°, накшатра=13.333°, D9=3.333°)."""
+    total_units = int(round(360.0 / unit_deg))
+    cur_lon = _calc_transit_lon_ut(t_ut, code, flags)
+    cur_idx = int((cur_lon % 360.0) // unit_deg) % total_units
+
+    prev_jd = t_ut
+    jd = t_ut + step_days
+    end_jd = t_ut + max_days
+    while jd <= end_jd:
+        lon_c = _calc_transit_lon_ut(jd, code, flags)
+        idx_c = int((lon_c % 360.0) // unit_deg) % total_units
+        if idx_c != cur_idx:
+            lo, hi = prev_jd, jd
+            for _ in range(13):
+                mid = (lo + hi) * 0.5
+                m_idx = int((_calc_transit_lon_ut(mid, code, flags) % 360.0) // unit_deg) % total_units
+                if m_idx == cur_idx:
+                    lo = mid
+                else:
+                    hi = mid
+            is_retro = ((idx_c - cur_idx) % total_units) == (total_units - 1)
+            return {
+                "curr_idx": cur_idx,
+                "next_idx": idx_c,
+                "dt_msk": _jd_to_msk_dt(hi),
+                "hours_left": round((hi - t_ut) * 24.0, 1),
+                "is_retro": is_retro
+            }
+        prev_jd = jd
+        jd += step_days
+    return None
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def calculate_senior_context_cached(y, m, d, hh, mm):
+    """Рассчитывает Старший контекст D1 / H4 на указанный момент UTC (Lahiri, True Node)."""
+    swe.set_sid_mode(swe.SIDM_LAHIRI)
+    flags = swe.FLG_SWIEPH | swe.FLG_SIDEREAL | swe.FLG_SPEED
+
+    dt_utc = datetime(y, m, d, hh, mm)
+    t_ut = swe.julday(y, m, d, hh + mm / 60.0)
+    dt_msk_str = _jd_to_msk_dt(t_ut).strftime("%d.%m.%Y %H:%M")
+
+    # 1. Текущие положения всех планет + узлов
+    pos_map = {}
+    for code, swe_id in SENIOR_SWE_MAP.items():
+        pos, _ = swe.calc_ut(t_ut, swe_id, flags)
+        lon = pos[0] % 360.0
+        spd = pos[3]
+        s_idx = int(lon // 30) % 12
+        deg_s = lon % 30.0
+        nak, pada = _get_nakshatra_pada(lon)
+        d9_i = get_d9_info(lon)
+        is_stat = (code in ("Mercury", "Venus", "Mars", "Jupiter", "Saturn")) and (
+            abs(spd) <= STATIONARY_THRESHOLDS.get(swe_id, 0.004)
+        )
+        motion = "Стационар" if is_stat else ("Ретро" if (spd < 0 or code == "Rahu") else "Директ")
+        pos_map[code] = {
+            "code": code,
+            "ru": PLANET_NAMES_RU[code],
+            "lon": lon,
+            "deg": deg_s,
+            "dms": _deg_to_dms_str(deg_s),
+            "sign_idx": s_idx,
+            "sign": SIGNS_RU[s_idx],
+            "nakshatra": nak,
+            "pada": pada,
+            "d9_sign": d9_i["d9_sign"],
+            "d9_lord_ru": PLANET_NAMES_RU.get(d9_i["d9_lord"], d9_i["d9_lord"]),
+            "speed": round(spd, 4),
+            "is_stat": is_stat,
+            "motion": motion
+        }
+
+    ra_lon = pos_map["Rahu"]["lon"]
+    ke_lon = (ra_lon + 180.0) % 360.0
+    ke_s_idx = int(ke_lon // 30) % 12
+    ke_deg = ke_lon % 30.0
+    ke_nak, ke_pada = _get_nakshatra_pada(ke_lon)
+    ke_d9 = get_d9_info(ke_lon)
+    pos_map["Ketu"] = {
+        "code": "Ketu",
+        "ru": "Кету",
+        "lon": ke_lon,
+        "deg": ke_deg,
+        "dms": _deg_to_dms_str(ke_deg),
+        "sign_idx": ke_s_idx,
+        "sign": SIGNS_RU[ke_s_idx],
+        "nakshatra": ke_nak,
+        "pada": ke_pada,
+        "d9_sign": ke_d9["d9_sign"],
+        "d9_lord_ru": PLANET_NAMES_RU.get(ke_d9["d9_lord"], ke_d9["d9_lord"]),
+        "speed": pos_map["Rahu"]["speed"],
+        "is_stat": False,
+        "motion": "Ретро"
+    }
+
+    # 2. Слой D1: Slow AK / AmK (6 планет без Луны)
+    slow_pool = [pos_map[c] for c in ("Sun", "Mars", "Mercury", "Jupiter", "Venus", "Saturn")]
+    slow_pool.sort(key=lambda x: x["deg"], reverse=True)
+    slow_ak = slow_pool[0]
+    slow_amk = slow_pool[1]
+    slow_rel = get_mutual_relation(slow_ak["lon"], slow_amk["lon"])
+
+    rahu_inv_deg = 30.0 - pos_map["Rahu"]["deg"]
+    rahu_above_slow = ""
+    if rahu_inv_deg > slow_ak["deg"]:
+        rahu_above_slow = "⚠️ Раху выше Slow AK"
+    elif rahu_inv_deg > slow_amk["deg"]:
+        rahu_above_slow = "⚠️ Раху выше Slow AmK"
+
+    # 3. Мунданные аспекты D1 (орб <= 3.0°) и H4 (орб <= 2.0°)
+    def _eval_aspect_item(layer_code, p1, p2, target_angle, aspect_label, orb_limit, is_fast_h4):
+        orb_now = _mundane_aspect_orb_ut(t_ut, p1, p2, target_angle, flags)
+        if orb_now > orb_limit:
+            return None
+        if pos_map[p1]["is_stat"] or pos_map[p2]["is_stat"]:
+            vector = "⏸ Стационар"
+        else:
+            orb_next = _mundane_aspect_orb_ut(t_ut + 0.04, p1, p2, target_angle, flags)
+            vector = "→ Схождение" if orb_next < orb_now else "← Расхождение"
+
+        period_str, peaks_list = _calc_mundane_aspect_period(
+            t_ut, p1, p2, target_angle, orb_limit, is_fast_h4, flags
+        )
+        p1_ru = PLANET_NAMES_RU[p1]
+        p2_ru = PLANET_NAMES_RU[p2]
+        if target_angle in (0.0, 180.0):
+            axis_note = " (ось Раху/Кету)" if (target_angle == 0.0 and p2 in ("Rahu", "Ketu")) else ""
+            pair_label = f"{p1_ru} {aspect_label} {p2_ru}{axis_note}"
+        else:
+            pair_label = f"{p1_ru} ➔ {aspect_label} ➔ {p2_ru}"
+
+        return {
+            "layer": layer_code,
+            "pair": pair_label,
+            "orb": round(orb_now, 2),
+            "vector": vector,
+            "period": period_str,
+            "peaks": peaks_list,
+            "first_peak": peaks_list[0] if peaks_list else "—"
+        }
+
+    d1_aspects = []
+    # D1 соединения и оппозиции старших/средних планет (Марс, Юпитер, Сатурн + ось узлов)
+    d1_base_pairs = [
+        ("Mars", "Jupiter"), ("Mars", "Saturn"), ("Jupiter", "Saturn"),
+        ("Mars", "Rahu"), ("Mars", "Ketu"),
+        ("Jupiter", "Rahu"), ("Jupiter", "Ketu"),
+        ("Saturn", "Rahu"), ("Saturn", "Ketu"),
+    ]
+    for p1, p2 in d1_base_pairs:
+        res_0 = _eval_aspect_item("D1", p1, p2, 0.0, "0° (Соед.)", 3.0, False)
+        if res_0:
+            d1_aspects.append(res_0)
+        if p2 not in ("Rahu", "Ketu"):
+            res_180 = _eval_aspect_item("D1", p1, p2, 180.0, "180° (Оппоз.)", 3.0, False)
+            if res_180:
+                d1_aspects.append(res_180)
+
+    # D1 специальные граха-дришти (Марс 4/8, Сатурн 3/10, Юпитер 5/9) к Солнцу, Марсу, Юпитеру, Сатурну, Раху, Кету
+    drishti_rules = [
+        ("Mars",    [(90.0, "4-й аспект (90°)"),  (210.0, "8-й аспект (210°)")]),
+        ("Saturn",  [(60.0, "3-й аспект (60°)"),  (270.0, "10-й аспект (270°)")]),
+        ("Jupiter", [(120.0, "5-й аспект (120°)"), (240.0, "9-й аспект (240°)")]),
+    ]
+    drishti_targets = ["Sun", "Mars", "Jupiter", "Saturn", "Rahu", "Ketu"]
+    for p1, angles in drishti_rules:
+        for p2 in drishti_targets:
+            if p1 == p2:
+                continue
+            for ang, lbl in angles:
+                res_d = _eval_aspect_item("D1", p1, p2, ang, lbl, 3.0, False)
+                if res_d:
+                    d1_aspects.append(res_d)
+
+    d1_aspects.sort(key=lambda x: x["orb"])
+
+    # H4 быстрые градусные аспекты (орб <= 2.0°): Солнце, Меркурий, Венера к медленным/узлам и друг к другу
+    h4_aspects = []
+    h4_fast = ["Sun", "Mercury", "Venus"]
+    h4_slow_targets = ["Mars", "Jupiter", "Saturn", "Rahu", "Ketu"]
+    for pf in h4_fast:
+        for pt in h4_slow_targets:
+            res_0 = _eval_aspect_item("H4", pf, pt, 0.0, "0° (Соед.)", 2.0, True)
+            if res_0:
+                h4_aspects.append(res_0)
+            if pt not in ("Rahu", "Ketu"):
+                res_180 = _eval_aspect_item("H4", pf, pt, 180.0, "180° (Оппоз.)", 2.0, True)
+                if res_180:
+                    h4_aspects.append(res_180)
+    for pf1, pf2 in [("Sun", "Mercury"), ("Sun", "Venus"), ("Mercury", "Venus")]:
+        res_ff = _eval_aspect_item("H4", pf1, pf2, 0.0, "0° (Соед.)", 2.0, True)
+        if res_ff:
+            h4_aspects.append(res_ff)
+
+    h4_aspects.sort(key=lambda x: x["orb"])
+
+    # 4. Смены знака Навамши (D9) у Солнца, Венеры, Меркурия (слой H4)
+    d9_switches = []
+    for code in ("Sun", "Venus", "Mercury"):
+        b_d9 = _find_next_boundary_ut(t_ut, code, 30.0 / 9.0, 0.125, 25.0, flags)
+        if b_d9:
+            curr_s_i = b_d9["curr_idx"] % 12
+            next_s_i = b_d9["next_idx"] % 12
+            d9_switches.append({
+                "planet": PLANET_NAMES_RU[code],
+                "curr_d9": ZODIAC_SIGNS[curr_s_i],
+                "next_d9": ZODIAC_SIGNS[next_s_i],
+                "next_d9_lord": PLANET_NAMES_RU.get(ZODIAC_SIGN_LORDS[next_s_i], ZODIAC_SIGN_LORDS[next_s_i]),
+                "dt_str": b_d9["dt_msk"].strftime("%d.%m %H:%M"),
+                "dt_full": b_d9["dt_msk"].strftime("%d.%m.%Y %H:%M"),
+                "hours_left": b_d9["hours_left"],
+                "retro_mark": " (↩ ретро)" if b_d9["is_retro"] else ""
+            })
+    d9_switches.sort(key=lambda x: x["hours_left"])
+
+    # 5. Макро-границы Солнца (D1) и крупные границы Луны (H4)
+    sun_sign_b = _find_next_boundary_ut(t_ut, "Sun", 30.0, 0.5, 35.0, flags)
+    sun_nak_b = _find_next_boundary_ut(t_ut, "Sun", 360.0 / 27.0, 0.25, 16.0, flags)
+    moon_sign_b = _find_next_boundary_ut(t_ut, "Moon", 30.0, 0.05, 4.0, flags)
+    moon_nak_b = _find_next_boundary_ut(t_ut, "Moon", 360.0 / 27.0, 0.04, 2.5, flags)
+
+    sun_markers = {
+        "sign_ingress": (
+            f"{SIGNS_RU[sun_sign_b['curr_idx']]} ➔ {SIGNS_RU[sun_sign_b['next_idx']]} ({sun_sign_b['dt_msk'].strftime('%d.%m.%Y %H:%M')})"
+            if sun_sign_b else "—"
+        ),
+        "nak_ingress": (
+            f"{NAKSHATRAS_RU[sun_nak_b['curr_idx']]} ➔ {NAKSHATRAS_RU[sun_nak_b['next_idx']]} ({sun_nak_b['dt_msk'].strftime('%d.%m.%Y %H:%M')})"
+            if sun_nak_b else "—"
+        ),
+    }
+    moon_markers = {
+        "sign_ingress": (
+            f"{SIGNS_RU[moon_sign_b['curr_idx']]} ➔ {SIGNS_RU[moon_sign_b['next_idx']]} ({moon_sign_b['dt_msk'].strftime('%d.%m %H:%M')})"
+            if moon_sign_b else "—"
+        ),
+        "nak_ingress": (
+            f"{NAKSHATRAS_RU[moon_nak_b['curr_idx']]} ➔ {NAKSHATRAS_RU[moon_nak_b['next_idx']]} ({moon_nak_b['dt_msk'].strftime('%d.%m %H:%M')})"
+            if moon_nak_b else "—"
+        ),
+    }
+
+    # 6. Стационары в ближайшем окне (-3 .. +14 дней)
+    stat_near = scan_stationarity_in_range(dt_utc - timedelta(days=3), dt_utc + timedelta(days=14))
+    stat_markers = [
+        f"{s['planet'].split(' ')[0]} ({s['direction']}, {s['start_local'].strftime('%d.%m')}–{s['end_local'].strftime('%d.%m')})"
+        for s in stat_near
+    ]
+
+    return {
+        "timestamp_msk": dt_msk_str,
+        "slow_ak": slow_ak,
+        "slow_amk": slow_amk,
+        "slow_rel": slow_rel,
+        "rahu_above_slow": rahu_above_slow,
+        "d1_aspects": d1_aspects,
+        "h4_aspects": h4_aspects,
+        "d9_switches": d9_switches,
+        "sun_markers": sun_markers,
+        "moon_markers": moon_markers,
+        "stat_markers": stat_markers,
+    }
+
+
+def _render_senior_panel_html(ctx, mode="screen", ctx_end=None):
+    """Компактная двухстрочная панель Старшего контекста (Фон D1 + Свинг H4) для экрана и печати A4."""
+    s_ak = ctx["slow_ak"]
+    s_amk = ctx["slow_amk"]
+    s_rel = ctx["slow_rel"]
+
+    slow_shift_note = ""
+    if ctx_end:
+        e_ak = ctx_end["slow_ak"]["ru"]
+        e_amk = ctx_end["slow_amk"]["ru"]
+        if (e_ak, e_amk) != (s_ak["ru"], s_amk["ru"]):
+            slow_shift_note = f" (к концу периода ➔ Slow AK: {e_ak} / AmK: {e_amk})"
+
+    rahu_flag = f" | {ctx['rahu_above_slow']}" if ctx.get("rahu_above_slow") else ""
+
+    if ctx["d1_aspects"]:
+        d1_asp_str = " • ".join([
+            f"<b>{a['pair']}</b> ({a['orb']}° {a['vector']}, пик {a['first_peak']})"
+            for a in ctx["d1_aspects"][:4]
+        ])
+    else:
+        d1_asp_str = "Точных мунданных аспектов в орбе ≤ 3.0° нет"
+
+    if ctx["h4_aspects"]:
+        h4_asp_str = " • ".join([
+            f"<b>{a['pair']}</b> ({a['orb']}° {a['vector']}, пик {a['first_peak']})"
+            for a in ctx["h4_aspects"][:4]
+        ])
+    else:
+        h4_asp_str = "Быстрых аспектов в орбе ≤ 2.0° нет"
+
+    d9_str = " • ".join([
+        f"{x['planet']}: {x['curr_d9']} ➔ <b>{x['next_d9']}</b> ({x['dt_str']}){x['retro_mark']}"
+        for x in ctx["d9_switches"]
+    ]) or "—"
+
+    stat_str = " • ".join(ctx["stat_markers"]) if ctx["stat_markers"] else "нет в ближайшие 14 дн."
+
+    if mode == "print":
+        return f"""
+        <div style="border:1.5px solid #0369a1; border-radius:6px; padding:7px 10px; margin-bottom:10px; background:#f8fafc; font-size:9.3pt; line-height:1.38; color:#0f172a;">
+            <div style="font-weight:800; color:#0369a1; margin-bottom:4px; text-transform:uppercase;">🔭 Старший контекст XAUUSD (D1 / H4) на {ctx['timestamp_msk']} МСК</div>
+            <div style="margin-bottom:3px;">
+                <b>Фон D1 / W1 (без Луны):</b> Slow AK = <b>{s_ak['ru']}</b> ({s_ak['sign']} {s_ak['dms']}, D9: {s_ak['d9_sign']}) &nbsp;|&nbsp;
+                Slow AmK = <b>{s_amk['ru']}</b> ({s_amk['sign']} {s_amk['dms']}, D9: {s_amk['d9_sign']}) &nbsp;|&nbsp;
+                {s_rel['title']} ({s_rel['forward']}-й д.){rahu_flag}{slow_shift_note}<br>
+                <b>Мунданные аспекты D1 (≤3°):</b> {d1_asp_str} &nbsp;|&nbsp; <b>Солнце:</b> накш. {ctx['sun_markers']['nak_ingress']} &nbsp;|&nbsp; <b>Стационары:</b> {stat_str}
+            </div>
+            <div style="border-top:1px dashed #cbd5e1; padding-top:3px;">
+                <b>Свинг H4 (1–3 дн.):</b> {h4_asp_str}<br>
+                <b>Смена D9 (Солнце/Венера/Меркурий):</b> {d9_str} &nbsp;|&nbsp; <b>Луна (знак):</b> {ctx['moon_markers']['sign_ingress']}
+            </div>
+        </div>"""
+
+    rahu_flag_html = f" &nbsp;<span style='background:#dc2626; color:#fff; padding:1px 6px; border-radius:4px; font-size:0.8em; font-weight:700;'>{ctx['rahu_above_slow']}</span>" if ctx.get("rahu_above_slow") else ""
+    return f"""<div class="custom-metric-box" style="border-left:5px solid #38bdf8; padding:15px 18px; margin-bottom:14px;">
+<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; margin-bottom:8px;">
+<div class="widget-title" style="margin:0; font-size:1.02em !important;">🔭 СТАРШИЙ КОНТЕКСТ XAUUSD (D1 / H4)</div>
+<span style="color:#94a3b8; font-size:0.84em;">Срез: <b style="color:#f8fafc;">{ctx['timestamp_msk']} МСК</b>{slow_shift_note}</span>
+</div>
+<div style="padding:8px 11px; background:rgba(56,189,248,0.08); border-radius:8px; margin-bottom:8px; font-size:0.9em; line-height:1.5;">
+<div><b style="color:#38bdf8;">Фон D1 / W1 (волна 5–20 дн.):</b> Slow AK = <b>{s_ak['ru']}</b> ({s_ak['sign']} {s_ak['dms']}, D9: {s_ak['d9_sign']}) &nbsp;|&nbsp; Slow AmK = <b>{s_amk['ru']}</b> ({s_amk['sign']} {s_amk['dms']}, D9: {s_amk['d9_sign']}) &nbsp;|&nbsp; <span style="color:#c4b5fd;">{s_rel['title']}</span>{rahu_flag_html}</div>
+<div style="color:#cbd5e1; font-size:0.92em; margin-top:3px;"><b>Аспекты D1 (≤3°):</b> {d1_asp_str}</div>
+<div style="color:#94a3b8; font-size:0.86em; margin-top:2px;"><b>Солнце:</b> знак {ctx['sun_markers']['sign_ingress']} &nbsp;|&nbsp; накш. {ctx['sun_markers']['nak_ingress']} &nbsp;|&nbsp; <b>Стационары:</b> {stat_str}</div>
+</div>
+<div style="padding:8px 11px; background:rgba(245,158,11,0.08); border-radius:8px; font-size:0.9em; line-height:1.5;">
+<div><b style="color:#f59e0b;">Свинг H4 (волна 1–3 дн.):</b> {h4_asp_str}</div>
+<div style="color:#cbd5e1; font-size:0.92em; margin-top:3px;"><b>Смена D9:</b> {d9_str}</div>
+<div style="color:#94a3b8; font-size:0.86em; margin-top:2px;"><b>Границы Луны:</b> знак {ctx['moon_markers']['sign_ingress']} &nbsp;|&nbsp; накш. {ctx['moon_markers']['nak_ingress']}</div>
+</div>
+</div>""".replace("\n", "")
+
+
+def format_senior_context_text(ctx):
+    """Формирует компактный текстовый блок Старшего контекста D1 / H4 для ИИ и лога валидации."""
+    s_ak = ctx["slow_ak"]
+    s_amk = ctx["slow_amk"]
+    lines = [
+        f"СТАРШИЙ КОНТЕКСТ XAUUSD (D1 / H4) на {ctx['timestamp_msk']} МСК:",
+        f"- Фон D1 — Slow AK (без Луны): {s_ak['ru']} ({s_ak['sign']} {s_ak['dms']}, D9: {s_ak['d9_sign']}, {s_ak['motion']}) | Slow AmK: {s_amk['ru']} ({s_amk['sign']} {s_amk['dms']}, D9: {s_amk['d9_sign']}, {s_amk['motion']}) | Геометрия: {ctx['slow_rel']['title']} ({ctx['slow_rel']['forward']}-й д.)" + (f" | {ctx['rahu_above_slow']}" if ctx.get("rahu_above_slow") else ""),
+        f"- Макро-маркеры D1: Солнце знак {ctx['sun_markers']['sign_ingress']} | Солнце накш. {ctx['sun_markers']['nak_ingress']} | Стационары: {', '.join(ctx['stat_markers']) if ctx['stat_markers'] else 'нет'}",
+        "- Мунданные аспекты D1 (орб <= 3.0°):"
+    ]
+    if ctx["d1_aspects"]:
+        for a in ctx["d1_aspects"]:
+            lines.append(f"  * {a['pair']} | орб {a['orb']}° | {a['vector']} | {a['period']}")
+    else:
+        lines.append("  * Нет точных аспектов в орбе <= 3.0°.")
+
+    lines.append("- Быстрые аспекты H4 (орб <= 2.0°):")
+    if ctx["h4_aspects"]:
+        for a in ctx["h4_aspects"]:
+            lines.append(f"  * {a['pair']} | орб {a['orb']}° | {a['vector']} | {a['period']}")
+    else:
+        lines.append("  * Нет быстрых аспектов в орбе <= 2.0°.")
+
+    d9_line = "; ".join([
+        f"{x['planet']} {x['curr_d9']}->{x['next_d9']} ({x['dt_full']}){x['retro_mark']}"
+        for x in ctx["d9_switches"]
+    ])
+    lines.append(f"- Ближайшие смены D9 (H4): {d9_line}")
+    lines.append(f"- Границы Луны (H4): знак {ctx['moon_markers']['sign_ingress']} | накш. {ctx['moon_markers']['nak_ingress']}")
+    return "\n".join(lines)
+
+
 t1, t2, t3, t4 = st.tabs(["📊 ПРЯМОЙ ЭФИР", "📅 ПЛАНИРОВЩИК И СИНТЕЗ", "⚡ ГАНДАНТЫ", "👤 ТРАНЗИТЫ"])
 
 @st.cache_data(ttl=180, show_spinner=False)
@@ -2740,13 +3248,14 @@ def _get_live_snapshot(y, m, d, hh, mm_bucket):
     next_nak_now = get_next_nakshatra_transition(dt_u)
     stat_win_now = scan_stationarity_in_range(dt_u - timedelta(days=3), dt_u + timedelta(days=7))
     rots_now = find_rotations(dt_u)
-    return df_now, lunar_now, next_nak_now, stat_win_now, rots_now
+    senior_now = calculate_senior_context_cached(y, m, d, hh, mm_bucket)
+    return df_now, lunar_now, next_nak_now, stat_win_now, rots_now, senior_now
 
 
 with t1:
     now_u = datetime.utcnow().replace(second=0, microsecond=0)
     mm_bucket = (now_u.minute // 3) * 3
-    df_n, l, next_nak, live_stat_windows, rots_for_ai = _get_live_snapshot(
+    df_n, l, next_nak, live_stat_windows, rots_for_ai, senior_now = _get_live_snapshot(
         now_u.year, now_u.month, now_u.day, now_u.hour, mm_bucket
     )
 
@@ -2802,6 +3311,95 @@ with t1:
 </div>
 </div>"""
     st.markdown(altar_html.replace('\n', ''), unsafe_allow_html=True)
+
+    st.markdown(_render_senior_panel_html(senior_now, mode="screen"), unsafe_allow_html=True)
+
+    with st.expander("📐 Детализация старшего контекста D1 / H4 и историческая проверка XAUUSD"):
+        st_tab1, st_tab2, st_tab3 = st.tabs([
+            "🌍 Мунданные аспекты D1 / H4",
+            "🔄 Смены D9 и макро-границы",
+            "🕰️ Исторический срез (валидация XAUUSD)"
+        ])
+        with st_tab1:
+            all_asp = senior_now["d1_aspects"] + senior_now["h4_aspects"]
+            if all_asp:
+                asp_df = pd.DataFrame([
+                    {
+                        "Слой": a["layer"],
+                        "Мунданный аспект": a["pair"],
+                        "Орб": f"{a['orb']}°",
+                        "Вектор": a["vector"],
+                        "Окно и точный пик (МСК)": a["period"]
+                    }
+                    for a in all_asp
+                ])
+                st.dataframe(asp_df, use_container_width=True, hide_index=True)
+            else:
+                st.caption("Точных мунданных аспектов в рабочих орбах D1 (≤3.0°) и H4 (≤2.0°) сейчас нет.")
+
+        with st_tab2:
+            d9_df = pd.DataFrame([
+                {
+                    "Планета": x["planet"],
+                    "Текущий D9": x["curr_d9"],
+                    "Следующий D9": f"{x['next_d9']} (упр. {x['next_d9_lord']}){x['retro_mark']}",
+                    "Точный переход (МСК)": x["dt_full"],
+                    "Осталось (ч)": x["hours_left"]
+                }
+                for x in senior_now["d9_switches"]
+            ])
+            st.dataframe(d9_df, use_container_width=True, hide_index=True)
+            st.caption(
+                f"☀️ **Солнце (D1):** смена знака — {senior_now['sun_markers']['sign_ingress']} | "
+                f"смена накшатры — {senior_now['sun_markers']['nak_ingress']}"
+            )
+            st.caption(
+                f"🌙 **Луна (H4):** смена знака — {senior_now['moon_markers']['sign_ingress']} | "
+                f"смена накшатры — {senior_now['moon_markers']['nak_ingress']}"
+            )
+
+        with st_tab3:
+            st.caption("Прогон прошлых разворотов и сильных свингов XAUUSD на H4 / D1 для эмпирической проверки пар планет и орбов.")
+            with st.form("senior_hist_check_form"):
+                hc_d, hc_t, hc_b = st.columns([1.0, 0.9, 1.1])
+                with hc_d:
+                    sh_date = st.date_input(
+                        "Дата разворота XAUUSD (МСК)",
+                        value=(datetime.now() - timedelta(days=7)).date(),
+                        min_value=datetime(2015, 1, 1).date(),
+                        max_value=datetime(2035, 12, 31).date(),
+                        key="senior_hist_date"
+                    )
+                with hc_t:
+                    sh_time = st.time_input("Время (МСК)", value=time(12, 0), step=60, key="senior_hist_time")
+                with hc_b:
+                    st.markdown("<div style='height:27px;'></div>", unsafe_allow_html=True)
+                    run_sh = st.form_submit_button("🔍 Снять срез D1 / H4", use_container_width=True)
+
+            if run_sh:
+                sh_dt_msk = datetime.combine(sh_date, sh_time)
+                msk_off = _resolve_tz_offset(sh_dt_msk.strftime("%Y-%m-%d"), sh_dt_msk.strftime("%H:%M"), "Europe/Moscow", 3.0)
+                sh_dt_utc = sh_dt_msk - timedelta(hours=msk_off)
+                st.session_state["senior_hist_ctx"] = calculate_senior_context_cached(
+                    sh_dt_utc.year, sh_dt_utc.month, sh_dt_utc.day, sh_dt_utc.hour, sh_dt_utc.minute
+                )
+
+            if "senior_hist_ctx" in st.session_state:
+                h_ctx = st.session_state["senior_hist_ctx"]
+                st.markdown(_render_senior_panel_html(h_ctx, mode="screen"), unsafe_allow_html=True)
+                h_all_asp = h_ctx["d1_aspects"] + h_ctx["h4_aspects"]
+                if h_all_asp:
+                    st.dataframe(pd.DataFrame([
+                        {
+                            "Слой": a["layer"],
+                            "Мунданный аспект": a["pair"],
+                            "Орб": f"{a['orb']}°",
+                            "Вектор": a["vector"],
+                            "Окно и пик (МСК)": a["period"]
+                        }
+                        for a in h_all_asp
+                    ]), use_container_width=True, hide_index=True)
+                st.code(format_senior_context_text(h_ctx), language="text")
 
     ak_now = df_n.iloc[0]
     amk_now = df_n.iloc[1]
@@ -2897,8 +3495,10 @@ with t1:
    * Взаимное положение АК ↔ AmK: {rel_now['title']} (AmK в {rel_now['forward']}-м доме от АК).
 5. РАХУ (Спекулятивный леверидж, аномалии и ложные пробои): В знаке {ZODIAC_SIGNS[int(rahu_row['Lon']/30) % 12]}, Статус к каракам: {rahu_row.get('Role', '-')}.
 6. САТУРН (Институциональное сопротивление/ликвидность): {sat_row['Planet']} ({sat_row['SpeedLabel']}) в {ZODIAC_SIGNS[int(sat_row['Lon']/30) % 12]}.
+7. {format_senior_context_text(senior_now)}
 
-Структура ответа (строгие bullet-points):
+Структура ответа (строгие bullet-points, сверху вниз D1 → H4 → M15):
+• Старший контекст (D1 / H4): как Slow AK/AmK и сходящиеся мунданные аспекты задают каркас свинга и тренда XAUUSD.
 • Психологический настрой рынка (ПНР) и Луна: настроение участников, ожидание ликвидности.
 • Вектор Карак (АК ↔ AmK): как геометрия аспектов ({rel_now['title']}) раскроет движение котировок XAUUSD.
 • Фактор Раху и Ловушки: зоны опасности, вероятность сквизов и ложных пробоев уровней.
@@ -3007,6 +3607,8 @@ with t2:
 
         nak_timeline = scan_nakshatras_in_range(s_u, e_u)
         stat_timeline = scan_stationarity_in_range(s_u, e_u)
+        senior_start = calculate_senior_context_cached(s_u.year, s_u.month, s_u.day, s_u.hour, s_u.minute)
+        senior_end = calculate_senior_context_cached(e_u.year, e_u.month, e_u.day, e_u.hour, e_u.minute)
 
         while curr < e_u:
             t_ev = ts.utc(curr.year, curr.month, curr.day, curr.hour, curr.minute)
@@ -3265,10 +3867,14 @@ with t2:
                 </table>
             """
 
+            senior_plan_print_html = _render_senior_panel_html(senior_start, mode="print", ctx_end=senior_end)
+            senior_plan_screen_html = _render_senior_panel_html(senior_start, mode="screen", ctx_end=senior_end)
+
             if print_variant.startswith("Вид 2"):
                 main_print_body = f"""
                     <h2>📊 XAUUSD BATTLE-PLAN — ВИД 2 (УКРУПНЁННАЯ ТАБЛИЦА + НАВАМША D9 И ЛУННЫЕ НАКШАТРЫ)</h2>
                     <div style="margin-bottom:8px; color:#1e293b; font-weight:700; font-size:10.5pt;">Диапазон: {ds.strftime('%d.%m.%Y')} — {de.strftime('%d.%m.%Y')}</div>
+                    {senior_plan_print_html}
                     {print_v2_table_html}
                     {appendices_html}
                 """
@@ -3276,6 +3882,7 @@ with t2:
                 main_print_body = f"""
                     <h2>📊 XAUUSD BATTLE-PLAN — ВИД 1 (КАРТОЧКИ РОТАЦИЙ + НАВАМША D9)</h2>
                     <div style="margin-bottom:10px; color:#1e293b; font-weight:700; font-size:11pt;">Диапазон: {ds.strftime('%d.%m.%Y')} — {de.strftime('%d.%m.%Y')}</div>
+                    {senior_plan_print_html}
                     {print_v1_cards}
                     {appendices_html}
                 """
@@ -3283,6 +3890,7 @@ with t2:
                 main_print_body = f"""
                     <h2>📊 XAUUSD BATTLE-PLAN — ВИД 3 (РАБОЧИЕ ЛИСТЫ + ПРИЛОЖЕНИЯ В КОНЦЕ)</h2>
                     <div style="margin-bottom:10px; color:#1e293b; font-weight:700; font-size:11pt;">Диапазон: {ds.strftime('%d.%m.%Y')} — {de.strftime('%d.%m.%Y')}</div>
+                    {senior_plan_print_html}
                     {print_v3_cards}
                     {appendices_html}
                 """
@@ -3364,6 +3972,7 @@ with t2:
             <button onclick="printFullReport()" style="width:100%; padding:14px; background:#0284c7; color:white; border:none; border-radius:8px; cursor:pointer; font-weight:bold; font-size:15px; box-shadow:0 4px 10px rgba(0,0,0,0.2); margin-bottom:15px;">🖨️ ПЕЧАТЬ / СОХРАНИТЬ В PDF ({print_variant.split(':')[0].upper()})</button>
             """
             components.html(print_all_html, height=65)
+            st.markdown(senior_plan_screen_html, unsafe_allow_html=True)
             st.write(screen_table_html, unsafe_allow_html=True)
 
             with st.expander("🌙 Посмотреть хронологический график смены Лунных накшатр на период"):
