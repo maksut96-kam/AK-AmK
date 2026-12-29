@@ -1906,6 +1906,294 @@ def _calc_sign_transit_period(t_ut, code, current_sign_idx, flags):
     return f"{dt_start.strftime('%d.%m.%Y')} — {dt_end.strftime('%d.%m.%Y')}{loop_mark}"
 
 
+VIMSHOTTARI_ORDER = [
+    ("Ketu", 7.0),
+    ("Venus", 20.0),
+    ("Sun", 6.0),
+    ("Moon", 10.0),
+    ("Mars", 7.0),
+    ("Rahu", 18.0),
+    ("Jupiter", 16.0),
+    ("Saturn", 19.0),
+    ("Mercury", 17.0),
+]
+VIMSHOTTARI_YEAR_DAYS = 365.2425
+
+VIMSHOTTARI_DESC_MOON = (
+    "Чандра-Вимшоттари (от Луны) — классика Джйотиш. Показывает внутренний фон, "
+    "психологический настрой, мотивацию и то, как человек проживает события."
+)
+VIMSHOTTARI_DESC_LAGNA = (
+    "Лагна-Вимшоттари (от Асцендента) — жёстко привязана к точному времени и месту рождения. "
+    "Она показывает внешние, физические и материальные реализации, а при разборе прошлых дат "
+    "служит отличным инструментом проверки точности времени рождения (ректификации): "
+    "реальные поворотные события в жизни часто попадают точно на смену AD или PD от Лагны."
+)
+VIMSHOTTARI_FIRST_MD_NOTE = (
+    "Важный нюанс для первой (неполной) MD при рождении: AD и PD считаются от полной виртуальной даты "
+    "начала этой MD (до рождения), а затем отсекаются по дате рождения — так периоды в детстве считаются "
+    "строго по классике, без искажений."
+)
+
+
+def _fmt_utc_to_msk_date(dt_utc):
+    try:
+        return dt_utc.replace(tzinfo=ZoneInfo("UTC")).astimezone(ZoneInfo("Europe/Moscow")).strftime("%d.%m.%Y")
+    except Exception:
+        return (dt_utc + timedelta(hours=3)).strftime("%d.%m.%Y")
+
+
+def _fmt_duration_ymd(total_days):
+    total_days = max(0.0, float(total_days))
+    years = int(total_days // VIMSHOTTARI_YEAR_DAYS)
+    rem_y = total_days - years * VIMSHOTTARI_YEAR_DAYS
+    avg_month = VIMSHOTTARI_YEAR_DAYS / 12.0
+    months = int(rem_y // avg_month)
+    days = int(round(rem_y - months * avg_month))
+    if days >= 30:
+        months += 1
+        days = 0
+    if months >= 12:
+        years += 1
+        months -= 12
+    return f"{years} г. {months} мес. {days} дн."
+
+
+def _dasha_planet_role(profile, code):
+    h_num = profile["planets"].get(code, {}).get("house_from_lagna", "")
+    base_role = _build_natal_point_role(profile, code)
+    if h_num:
+        return f"в {h_num} д. • {base_role}"
+    return base_role
+
+
+def calculate_vimshottari_single(profile, target_dt_msk, base_point="Moon"):
+    """Рассчитывает Вимшоттари Даша (MD / AD / PD) от Луны или от Лагны на выбранную дату (МСК)."""
+    p_base = profile["planets"][base_point]
+    base_lon = float(p_base["lon"]) % 360.0
+    nak_len = 360.0 / 27.0
+    nak_idx = int(base_lon // nak_len) % 27
+    passed_frac = (base_lon % nak_len) / nak_len
+    rem_frac = 1.0 - passed_frac
+    start_lord_idx = nak_idx % 9
+
+    dt_birth_local = datetime.strptime(f"{profile['birth_date']} {profile['birth_time']}", "%Y-%m-%d %H:%M")
+    dt_birth_utc = dt_birth_local - timedelta(hours=float(profile.get("tz_offset", 3.0)))
+
+    msk_offset = _resolve_tz_offset(
+        target_dt_msk.strftime("%Y-%m-%d"),
+        target_dt_msk.strftime("%H:%M"),
+        "Europe/Moscow",
+        3.0
+    )
+    dt_target_utc = target_dt_msk - timedelta(hours=msk_offset)
+
+    first_lord, first_years = VIMSHOTTARI_ORDER[start_lord_idx]
+    first_full_days = first_years * VIMSHOTTARI_YEAR_DAYS
+    virtual_start_0 = dt_birth_utc - timedelta(days=passed_frac * first_full_days)
+    balance_str = _fmt_duration_ymd(rem_frac * first_full_days)
+
+    base_meta = {
+        "base_point": base_point,
+        "base_label": "Чандра-Вимшоттари (от Луны)" if base_point == "Moon" else "Лагна-Вимшоттари (от Асцендента)",
+        "base_pos": f"{p_base['sign']} {p_base['dms']} • {p_base['nakshatra']} (п.{p_base['pada']})",
+        "start_lord": PLANET_NAMES_RU.get(first_lord, first_lord),
+        "birth_balance": balance_str,
+        "before_birth": dt_target_utc < dt_birth_utc,
+        "active_md": None,
+        "active_ad": None,
+        "active_pd": None,
+        "next_ad": None,
+        "next_pd": None,
+        "md_list": [],
+        "ad_list": [],
+        "pd_list": []
+    }
+
+    # Строим 12 Махадаш (~140+ лет) для полного покрытия дат
+    md_raw = []
+    cur_v_start = virtual_start_0
+    for k in range(12):
+        l_idx = (start_lord_idx + k) % 9
+        lord_code, lord_years = VIMSHOTTARI_ORDER[l_idx]
+        md_days = lord_years * VIMSHOTTARI_YEAR_DAYS
+        md_end = cur_v_start + timedelta(days=md_days)
+        disp_start = dt_birth_utc if cur_v_start < dt_birth_utc else cur_v_start
+        md_raw.append({
+            "lord_idx": l_idx,
+            "code": lord_code,
+            "planet_ru": PLANET_NAMES_RU.get(lord_code, lord_code),
+            "years": lord_years,
+            "days": md_days,
+            "v_start": cur_v_start,
+            "disp_start": disp_start,
+            "end": md_end,
+            "role": _dasha_planet_role(profile, lord_code)
+        })
+        cur_v_start = md_end
+
+    active_md_i = None
+    if not base_meta["before_birth"]:
+        for i, m in enumerate(md_raw):
+            if m["disp_start"] <= dt_target_utc < m["end"]:
+                active_md_i = i
+                break
+
+    for i, m in enumerate(md_raw):
+        base_meta["md_list"].append({
+            "code": m["code"],
+            "planet_ru": m["planet_ru"],
+            "start": _fmt_utc_to_msk_date(m["disp_start"]),
+            "end": _fmt_utc_to_msk_date(m["end"]),
+            "years": int(m["years"]),
+            "role": m["role"],
+            "is_active": (i == active_md_i)
+        })
+
+    if active_md_i is None:
+        return base_meta
+
+    act_md = md_raw[active_md_i]
+    base_meta["active_md"] = base_meta["md_list"][active_md_i]
+
+    # Антардаши (AD) от полной виртуальной даты начала MD с отсечением по дате рождения
+    ad_raw = []
+    cur_ad_v = act_md["v_start"]
+    for j in range(9):
+        a_idx = (act_md["lord_idx"] + j) % 9
+        a_code, a_years = VIMSHOTTARI_ORDER[a_idx]
+        a_days = (act_md["years"] * a_years / 120.0) * VIMSHOTTARI_YEAR_DAYS
+        a_end = cur_ad_v + timedelta(days=a_days)
+        if a_end > dt_birth_utc:
+            a_disp_start = dt_birth_utc if cur_ad_v < dt_birth_utc else cur_ad_v
+            ad_raw.append({
+                "lord_idx": a_idx,
+                "code": a_code,
+                "planet_ru": PLANET_NAMES_RU.get(a_code, a_code),
+                "days": a_days,
+                "v_start": cur_ad_v,
+                "disp_start": a_disp_start,
+                "end": a_end,
+                "role": _dasha_planet_role(profile, a_code)
+            })
+        cur_ad_v = a_end
+
+    active_ad_i = None
+    for i, a in enumerate(ad_raw):
+        if a["disp_start"] <= dt_target_utc < a["end"]:
+            active_ad_i = i
+            break
+    if active_ad_i is None and ad_raw:
+        active_ad_i = len(ad_raw) - 1
+
+    for i, a in enumerate(ad_raw):
+        base_meta["ad_list"].append({
+            "code": a["code"],
+            "planet_ru": a["planet_ru"],
+            "start": _fmt_utc_to_msk_date(a["disp_start"]),
+            "end": _fmt_utc_to_msk_date(a["end"]),
+            "role": a["role"],
+            "is_active": (i == active_ad_i)
+        })
+
+    if active_ad_i is None:
+        return base_meta
+
+    act_ad = ad_raw[active_ad_i]
+    base_meta["active_ad"] = base_meta["ad_list"][active_ad_i]
+
+    # Следующая AD
+    if active_ad_i + 1 < len(ad_raw):
+        nxt_a = ad_raw[active_ad_i + 1]
+        base_meta["next_ad"] = {
+            "planet_ru": nxt_a["planet_ru"],
+            "start": _fmt_utc_to_msk_date(nxt_a["disp_start"]),
+            "md_ru": act_md["planet_ru"]
+        }
+    elif active_md_i + 1 < len(md_raw):
+        nxt_m = md_raw[active_md_i + 1]
+        base_meta["next_ad"] = {
+            "planet_ru": nxt_m["planet_ru"],
+            "start": _fmt_utc_to_msk_date(nxt_m["disp_start"]),
+            "md_ru": nxt_m["planet_ru"]
+        }
+
+    # Пратьянтардаши (PD) от полной виртуальной даты начала AD с отсечением по дате рождения
+    pd_raw = []
+    cur_pd_v = act_ad["v_start"]
+    for m_i in range(9):
+        p_idx = (act_ad["lord_idx"] + m_i) % 9
+        p_code, p_years = VIMSHOTTARI_ORDER[p_idx]
+        p_days = act_ad["days"] * (p_years / 120.0)
+        p_end = cur_pd_v + timedelta(days=p_days)
+        if p_end > dt_birth_utc:
+            p_disp_start = dt_birth_utc if cur_pd_v < dt_birth_utc else cur_pd_v
+            pd_raw.append({
+                "lord_idx": p_idx,
+                "code": p_code,
+                "planet_ru": PLANET_NAMES_RU.get(p_code, p_code),
+                "days": p_days,
+                "disp_start": p_disp_start,
+                "end": p_end,
+                "role": _dasha_planet_role(profile, p_code)
+            })
+        cur_pd_v = p_end
+
+    active_pd_i = None
+    for i, p_item in enumerate(pd_raw):
+        if p_item["disp_start"] <= dt_target_utc < p_item["end"]:
+            active_pd_i = i
+            break
+    if active_pd_i is None and pd_raw:
+        active_pd_i = len(pd_raw) - 1
+
+    for i, p_item in enumerate(pd_raw):
+        base_meta["pd_list"].append({
+            "code": p_item["code"],
+            "planet_ru": p_item["planet_ru"],
+            "start": _fmt_utc_to_msk_date(p_item["disp_start"]),
+            "end": _fmt_utc_to_msk_date(p_item["end"]),
+            "role": p_item["role"],
+            "is_active": (i == active_pd_i)
+        })
+
+    if active_pd_i is not None:
+        base_meta["active_pd"] = base_meta["pd_list"][active_pd_i]
+        if active_pd_i + 1 < len(pd_raw):
+            nxt_p = pd_raw[active_pd_i + 1]
+            base_meta["next_pd"] = {
+                "planet_ru": nxt_p["planet_ru"],
+                "start": _fmt_utc_to_msk_date(nxt_p["disp_start"])
+            }
+        elif base_meta["next_ad"]:
+            base_meta["next_pd"] = {
+                "planet_ru": base_meta["next_ad"]["planet_ru"],
+                "start": base_meta["next_ad"]["start"]
+            }
+
+    return base_meta
+
+
+def calculate_profile_vimshottari_both(profile, target_dt_msk):
+    """Возвращает обе базы Вимшоттари Даша (от Луны и от Лагны) на выбранный момент (МСК)."""
+    return {
+        "moon": calculate_vimshottari_single(profile, target_dt_msk, "Moon"),
+        "lagna": calculate_vimshottari_single(profile, target_dt_msk, "Lagna"),
+    }
+
+
+def _get_vimshottari_for_result(profile, transit_res):
+    """Возвращает Вимшоттари из результата среза или досчитывает для старых архивных записей."""
+    vim = transit_res.get("vimshottari")
+    if isinstance(vim, dict) and "moon" in vim and "lagna" in vim:
+        return vim
+    try:
+        dt_msk = datetime.strptime(transit_res["timestamp_msk"], "%Y-%m-%d %H:%M")
+        return calculate_profile_vimshottari_both(profile, dt_msk)
+    except Exception:
+        return None
+
+
 def calculate_trader_transits(profile, target_dt_msk, orb_conj=3.0, orb_opp=3.0):
     swe.set_sid_mode(swe.SIDM_LAHIRI)
     flags = swe.FLG_SWIEPH | swe.FLG_SIDEREAL | swe.FLG_SPEED
@@ -2059,7 +2347,8 @@ def calculate_trader_transits(profile, target_dt_msk, orb_conj=3.0, orb_opp=3.0)
         "natal_ak": PLANET_NAMES_RU.get(natal_ak, natal_ak),
         "natal_amk": PLANET_NAMES_RU.get(natal_amk, natal_amk),
         "transit_rows": transit_rows,
-        "hits": hits
+        "hits": hits,
+        "vimshottari": calculate_profile_vimshottari_both(profile, target_dt_msk)
     }
 
 
@@ -2113,6 +2402,36 @@ def build_ai_facts_summary(profile, transit_res):
             )
     else:
         lines.append(f"- Точных соединений/оппозиций в пределах {orb_lim:g}° нет.")
+
+    vim_data = _get_vimshottari_for_result(profile, transit_res)
+    if vim_data:
+        lines.append("")
+        lines.append("ПЕРИОДЫ ВИМШОТТАРИ ДАША НА ДАТУ СРЕЗА (стандарт 365.2425 дн.):")
+        for v_key, v_title in [
+            ("moon", "Чандра-Вимшоттари (от Луны — внутренний фон, психика, мотивация, проживание событий)"),
+            ("lagna", "Лагна-Вимшоттари (от Асцендента — внешние реализации, материальные события, ректификация)")
+        ]:
+            vd = vim_data.get(v_key) or {}
+            lines.append(f"[{v_title}]:")
+            lines.append(f"- База: {vd.get('base_pos', '—')} | Стартовая MD: {vd.get('start_lord', '—')} (остаток при рождении: {vd.get('birth_balance', '—')})")
+            if vd.get("before_birth") or not vd.get("active_md"):
+                lines.append("- Дата расчёта раньше даты рождения или вне расчётного горизонта.")
+            else:
+                md = vd["active_md"]
+                ad = vd.get("active_ad")
+                pd_i = vd.get("active_pd")
+                lines.append(f"- Махадаша (MD): {md['planet_ru']} ({md['start']} — {md['end']}) | {md['role']}")
+                if ad:
+                    lines.append(f"- Антардаша (AD): {ad['planet_ru']} ({ad['start']} — {ad['end']}) | {ad['role']}")
+                if pd_i:
+                    lines.append(f"- Пратьянтардаша (PD): {pd_i['planet_ru']} ({pd_i['start']} — {pd_i['end']}) | {pd_i['role']}")
+                nxt_parts = []
+                if vd.get("next_pd"):
+                    nxt_parts.append(f"смена PD → {vd['next_pd']['planet_ru']} с {vd['next_pd']['start']}")
+                if vd.get("next_ad"):
+                    nxt_parts.append(f"смена AD → {vd['next_ad']['md_ru']}/{vd['next_ad']['planet_ru']} с {vd['next_ad']['start']}")
+                if nxt_parts:
+                    lines.append(f"- Ближайшие переходы: {' | '.join(nxt_parts)}")
 
     return "\n".join(lines)
 
@@ -2172,6 +2491,57 @@ def render_trader_transit_print_button(profile, transit_res):
     else:
         hits_rows_html = f'<tr><td colspan="7">Точных соединений и оппозиций в орбе {orb_lim_print:g}° не зафиксировано.</td></tr>'
 
+    vim_data = _get_vimshottari_for_result(profile, transit_res)
+    vim_print_rows_html = ""
+    if vim_data:
+        for v_key, v_icon, v_desc in [
+            ("moon", "🌙", VIMSHOTTARI_DESC_MOON),
+            ("lagna", "⬆️", VIMSHOTTARI_DESC_LAGNA)
+        ]:
+            vd = vim_data.get(v_key) or {}
+            if vd.get("before_birth") or not vd.get("active_md"):
+                body_str = "Выбранная дата расчёта раньше даты рождения или вне расчётного горизонта."
+                nxt_str = "—"
+            else:
+                md = vd["active_md"]
+                ad = vd.get("active_ad")
+                pd_i = vd.get("active_pd")
+                body_str = (
+                    f"<b>MD:</b> {md['planet_ru']} ({md['start']} — {md['end']}) <span style='color:#475569;'>[{md['role']}]</span><br>"
+                    + (f"<b>AD:</b> {ad['planet_ru']} ({ad['start']} — {ad['end']}) <span style='color:#475569;'>[{ad['role']}]</span><br>" if ad else "")
+                    + (f"<b>PD:</b> {pd_i['planet_ru']} ({pd_i['start']} — {pd_i['end']}) <span style='color:#475569;'>[{pd_i['role']}]</span>" if pd_i else "")
+                )
+                nxt_items = []
+                if vd.get("next_pd"):
+                    nxt_items.append(f"<b>PD → {vd['next_pd']['planet_ru']}</b><br>с {vd['next_pd']['start']}")
+                if vd.get("next_ad"):
+                    nxt_items.append(f"<b>AD → {vd['next_ad']['planet_ru']}</b><br>с {vd['next_ad']['start']}")
+                nxt_str = "<br>".join(nxt_items) if nxt_items else "—"
+
+            vim_print_rows_html += f"""
+            <tr>
+                <td style="width:31%;">
+                    <b>{v_icon} {vd.get('base_label', '')}</b><br>
+                    <span style="font-size:7.6pt; color:#334155;">База: {vd.get('base_pos', '—')} • Баланс при рожд.: {vd.get('start_lord', '—')} ({vd.get('birth_balance', '—')})</span><br>
+                    <span style="font-size:7.6pt; color:#475569; display:block; margin-top:3px;">{v_desc}</span>
+                </td>
+                <td style="width:51%;">{body_str}</td>
+                <td style="width:18%;">{nxt_str}</td>
+            </tr>"""
+
+    vim_print_section_html = ""
+    if vim_print_rows_html:
+        vim_print_section_html = f"""
+        <h2>2. Периоды Вимшоттари Даша на {transit_res['timestamp_msk']} МСК (стандарт 365.2425 дн.)</h2>
+        <table style="font-size: 8.3pt;">
+            <thead><tr><th>База расчёта и смысл</th><th>Активные периоды (MD → AD → PD) и натальные роли</th><th>Ближайшие смены</th></tr></thead>
+            <tbody>{vim_print_rows_html}</tbody>
+        </table>
+        <div style="font-size: 8pt; color: #475569; margin: -4px 0 10px 0;">
+            <b>Примечание по расчёту:</b> {VIMSHOTTARI_FIRST_MD_NOTE}
+        </div>
+        """
+
     print_html = f"""
     <!DOCTYPE html>
     <html>
@@ -2219,7 +2589,9 @@ def render_trader_transit_print_button(profile, transit_res):
             <tbody>{hits_rows_html}</tbody>
         </table>
 
-        <h2>2. Текущие транзиты планет на {transit_res['timestamp_msk']} МСК</h2>
+        {vim_print_section_html}
+
+        <h2>3. Текущие транзиты планет на {transit_res['timestamp_msk']} МСК</h2>
         <table style="font-size: 8.6pt;">
             <thead><tr><th>Планета</th><th>Координаты</th><th>Положение в домах</th><th>Накшатра / Пада</th><th>Скорость</th><th>Период в знаке</th><th>Маркеры</th></tr></thead>
             <tbody>{tr_rows_html}</tbody>
@@ -2228,13 +2600,13 @@ def render_trader_transit_print_button(profile, transit_res):
             <b>Примечание:</b> если медленная планета или узел выходит из знака и возвращается обратно на ретрограде, сегменты объединяются в единый коридор с пометкой «(петля 🔄)». Для Луны выводятся дата и время (точность ~10 мин), для остальных планет — даты.
         </div>
 
-        <h2>3. Натальная карта (D1 Раши + D9 Навамша, Лахири)</h2>
+        <h2>4. Натальная карта (D1 Раши + D9 Навамша, Лахири)</h2>
         <table style="font-size: 8.2pt;">
             <thead><tr><th>Точка / Функция</th><th>Карака / Роль</th><th>Знак D1</th><th>Градус</th><th>D9</th><th>Дом (Сфера)</th><th>Накшатра</th><th>Пада</th></tr></thead>
             <tbody>{natal_rows_html}</tbody>
         </table>
 
-        <h2>4. Поле для ручных заметок</h2>
+        <h2>5. Поле для ручных заметок</h2>
         <div class="notes-line"></div>
         <div class="notes-line"></div>
         <div class="notes-line"></div>
@@ -3334,6 +3706,117 @@ with t4:
             </div>""",
             unsafe_allow_html=True
         )
+
+        vim_data = _get_vimshottari_for_result(res_profile, transit_res)
+        if vim_data:
+            def _render_vim_card_col(vd, icon_str, desc_text, accent_color):
+                if vd.get("before_birth") or not vd.get("active_md"):
+                    periods_html = "<div style='color:#fca5a5; margin-top:8px;'>Выбранная дата расчёта раньше даты рождения или вне расчётного горизонта.</div>"
+                    nxt_html = ""
+                else:
+                    md = vd["active_md"]
+                    ad = vd.get("active_ad")
+                    pd_i = vd.get("active_pd")
+                    periods_html = (
+                        f"<div style='margin-top:8px; line-height:1.55; font-size:0.92em;'>"
+                        f"<div><b style='color:{accent_color};'>MD:</b> <b>{md['planet_ru']}</b> ({md['start']} — {md['end']}) <span style='color:#94a3b8; font-size:0.88em;'>• {md['role']}</span></div>"
+                        + (f"<div><b style='color:{accent_color};'>AD:</b> <b>{ad['planet_ru']}</b> ({ad['start']} — {ad['end']}) <span style='color:#94a3b8; font-size:0.88em;'>• {ad['role']}</span></div>" if ad else "")
+                        + (f"<div><b style='color:{accent_color};'>PD:</b> <b>{pd_i['planet_ru']}</b> ({pd_i['start']} — {pd_i['end']}) <span style='color:#94a3b8; font-size:0.88em;'>• {pd_i['role']}</span></div>" if pd_i else "")
+                        + "</div>"
+                    )
+                    nxt_parts = []
+                    if vd.get("next_pd"):
+                        nxt_parts.append(f"PD → <b>{vd['next_pd']['planet_ru']}</b> с {vd['next_pd']['start']}")
+                    if vd.get("next_ad"):
+                        nxt_parts.append(f"AD → <b>{vd['next_ad']['planet_ru']}</b> с {vd['next_ad']['start']}")
+                    nxt_html = (
+                        f"<div style='margin-top:8px; padding-top:6px; border-top:1px solid rgba(255,255,255,0.1); font-size:0.84em; color:#cbd5e1;'>"
+                        f"⏭️ Ближайшие смены: {' &nbsp;|&nbsp; '.join(nxt_parts)}"
+                        f"</div>"
+                    ) if nxt_parts else ""
+
+                return (
+                    f"<div style='background:rgba(15,23,42,0.38); border:1px solid rgba(255,255,255,0.12); border-left:4px solid {accent_color}; border-radius:12px; padding:12px 14px;'>"
+                    f"<div style='font-weight:700; color:{accent_color}; font-size:0.98em;'>{icon_str} {vd.get('base_label', '')}</div>"
+                    f"<div style='font-size:0.81em; color:#94a3b8; margin-top:3px;'>База: {vd.get('base_pos', '—')} • Баланс при рожд.: {vd.get('start_lord', '—')} ({vd.get('birth_balance', '—')})</div>"
+                    f"<div style='font-size:0.81em; color:#cbd5e1; margin-top:5px; line-height:1.38;'>{desc_text}</div>"
+                    f"{periods_html}"
+                    f"{nxt_html}"
+                    f"</div>"
+                )
+
+            vc1, vc2 = st.columns(2)
+            with vc1:
+                st.markdown(_render_vim_card_col(vim_data["moon"], "🌙", VIMSHOTTARI_DESC_MOON, "#38bdf8"), unsafe_allow_html=True)
+            with vc2:
+                st.markdown(_render_vim_card_col(vim_data["lagna"], "⬆️", VIMSHOTTARI_DESC_LAGNA, "#a78bfa"), unsafe_allow_html=True)
+
+            st.caption(f"ℹ️ **{VIMSHOTTARI_FIRST_MD_NOTE}** (Стандарт длины года: `365.2425` дн.)")
+
+            with st.expander("⏳ Подробная шкала Вимшоттари (MD / AD / PD)"):
+                dasha_mode = st.radio(
+                    "База расчёта шкалы:",
+                    ["🌙 Чандра-Вимшоттари (от Луны)", "⬆️ Лагна-Вимшоттари (от Асцендента)"],
+                    horizontal=True,
+                    key="tr_dasha_mode_radio"
+                )
+                sel_vim = vim_data["moon"] if dasha_mode.startswith("🌙") else vim_data["lagna"]
+                st.caption(
+                    f"**{sel_vim['base_label']}** — {VIMSHOTTARI_DESC_MOON if dasha_mode.startswith('🌙') else VIMSHOTTARI_DESC_LAGNA}"
+                )
+
+                dt_md, dt_ad, dt_pd = st.tabs([
+                    "Махадаши (MD • 120 лет)",
+                    f"Антардаши (AD в MD {sel_vim['active_md']['planet_ru']})" if sel_vim.get("active_md") else "Антардаши (AD)",
+                    f"Пратьянтардаши (PD в AD {sel_vim['active_ad']['planet_ru']})" if sel_vim.get("active_ad") else "Пратьянтардаши (PD)"
+                ])
+                with dt_md:
+                    md_df = pd.DataFrame([
+                        {
+                            "Статус": "▶ АКТИВНА" if x["is_active"] else "",
+                            "Махадаша (MD)": x["planet_ru"],
+                            "Начало": x["start"],
+                            "Окончание": x["end"],
+                            "Лет": x["years"],
+                            "Натальная роль": x["role"]
+                        }
+                        for x in sel_vim.get("md_list", [])
+                    ])
+                    st.dataframe(md_df, use_container_width=True, hide_index=True)
+
+                with dt_ad:
+                    if sel_vim.get("ad_list"):
+                        ad_df = pd.DataFrame([
+                            {
+                                "Статус": "▶ АКТИВНА" if x["is_active"] else "",
+                                "Антардаша (AD)": f"{sel_vim['active_md']['planet_ru']} / {x['planet_ru']}",
+                                "Начало": x["start"],
+                                "Окончание": x["end"],
+                                "Натальная роль": x["role"]
+                            }
+                            for x in sel_vim["ad_list"]
+                        ])
+                        st.dataframe(ad_df, use_container_width=True, hide_index=True)
+                    else:
+                        st.info("Для выбранной даты список Антардаш недоступен.")
+
+                with dt_pd:
+                    if sel_vim.get("pd_list"):
+                        pd_df = pd.DataFrame([
+                            {
+                                "Статус": "▶ АКТИВНА" if x["is_active"] else "",
+                                "Пратьянтардаша (PD)": f"{sel_vim['active_md']['planet_ru']} / {sel_vim['active_ad']['planet_ru']} / {x['planet_ru']}",
+                                "Начало": x["start"],
+                                "Окончание": x["end"],
+                                "Натальная роль": x["role"]
+                            }
+                            for x in sel_vim["pd_list"]
+                        ])
+                        st.dataframe(pd_df, use_container_width=True, hide_index=True)
+                    else:
+                        st.info("Для выбранной даты список Пратьянтардаш недоступен.")
+
+                st.caption(f"ℹ️ {VIMSHOTTARI_FIRST_MD_NOTE}")
 
         st.markdown("**🎯 Точные транзитные резонансы к натальной карте:**")
         if transit_res["hits"]:
