@@ -10,6 +10,8 @@ import base64
 import os
 import json
 import html as _html
+import urllib.request
+import urllib.parse
 import google.generativeai as genai
 
 PROFILES_DB_PATH = "trader_profiles.json"
@@ -35,11 +37,15 @@ except Exception:
     GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY", "")
 
 
+@st.cache_resource
+def _load_video_b64(video_path="space_background.mp4"):
+    with open(video_path, "rb") as f:
+        return base64.b64encode(f.read()).decode()
+
+
 def add_video_background(video_path="space_background.mp4"):
     try:
-        with open(video_path, "rb") as f:
-            video_bytes = f.read()
-        b64_video = base64.b64encode(video_bytes).decode()
+        b64_video = _load_video_b64(video_path)
 
         video_html = f"""
         <style>
@@ -174,7 +180,7 @@ def add_video_background(video_path="space_background.mp4"):
                 border: 1px solid #334155 !important;
             }}
             
-            .stButton > button {{
+            .stButton > button, [data-testid="stFormSubmitButton"] > button {{
                 width: 100% !important;
                 background: linear-gradient(135deg, rgba(30, 41, 59, 0.8), rgba(15, 23, 42, 0.9)) !important;
                 color: #38bdf8 !important;
@@ -186,7 +192,7 @@ def add_video_background(video_path="space_background.mp4"):
                 transition: all 0.3s ease-in-out !important;
                 box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3) !important;
             }}
-            .stButton > button:hover {{
+            .stButton > button:hover, [data-testid="stFormSubmitButton"] > button:hover {{
                 background: linear-gradient(135deg, rgba(56, 189, 248, 0.25), rgba(30, 41, 59, 0.9)) !important;
                 color: #ffffff !important;
                 border-color: #38bdf8 !important;
@@ -1255,6 +1261,90 @@ COMMON_TIMEZONES = [
 ]
 
 
+@st.cache_data(ttl=86400, show_spinner=False)
+def geocode_city_open_meteo(query_text):
+    """Ищет город через Open-Meteo Geocoding API и возвращает список совпадений (координаты + IANA-таймзона)."""
+    clean_q = query_text.strip()
+    if clean_q.lower().startswith("г."):
+        clean_q = clean_q[2:].strip()
+    if not clean_q:
+        return [], "Введи название города."
+
+    last_err = ""
+    for lang in ("ru", "en"):
+        try:
+            url = (
+                "https://geocoding-api.open-meteo.com/v1/search?"
+                f"name={urllib.parse.quote(clean_q)}&count=10&language={lang}&format=json"
+            )
+            req = urllib.request.Request(url, headers={"User-Agent": "JAAC-Center/1.0"})
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            results = data.get("results") or []
+            if results:
+                candidates = []
+                for item in results:
+                    label_parts = []
+                    for f in (item.get("name"), item.get("admin1"), item.get("country")):
+                        if f and f not in label_parts:
+                            label_parts.append(f)
+
+                    disp_parts = []
+                    for f in (item.get("name"), item.get("admin2"), item.get("admin1"), item.get("country")):
+                        if f and f not in disp_parts:
+                            disp_parts.append(f)
+
+                    tz_val = item.get("timezone") or ""
+                    if tz_val:
+                        try:
+                            ZoneInfo(tz_val)
+                        except Exception:
+                            tz_val = ""
+
+                    lat_v = float(item["latitude"])
+                    lon_v = float(item["longitude"])
+                    label_str = ", ".join(label_parts) if label_parts else clean_q
+                    disp_str = (
+                        f"{', '.join(disp_parts) if disp_parts else label_str} "
+                        f"({lat_v:.2f}, {lon_v:.2f} • {tz_val or 'UTC вручную'})"
+                    )
+                    candidates.append({
+                        "label": label_str,
+                        "display": disp_str,
+                        "lat": lat_v,
+                        "lon": lon_v,
+                        "tz_name": tz_val
+                    })
+                return candidates, ""
+        except Exception as exc:
+            last_err = f"Сервис геокодинга временно недоступен ({exc}). Введите координаты вручную."
+
+    if last_err:
+        return [], last_err
+    return [], f"Город «{clean_q}» не найден. Уточните написание или введите координаты вручную."
+
+
+def _apply_geo_candidate(cand):
+    """Подставляет координаты и IANA-таймзону выбранного города в поля формы профиля."""
+    st.session_state["tr_p_city"] = cand["label"]
+    st.session_state["tr_p_lat"] = round(float(cand["lat"]), 4)
+    st.session_state["tr_p_lon"] = round(float(cand["lon"]), 4)
+    if cand.get("tz_name"):
+        st.session_state["tr_p_tz_name"] = cand["tz_name"]
+    st.session_state["tr_geo_status"] = (
+        f"✅ Выбран город: **{cand['label']}** — "
+        f"Lat `{cand['lat']:.4f}`, Lon `{cand['lon']:.4f}`, пояс `{cand['tz_name'] or 'вручную'}`"
+    )
+
+
+def _on_geo_candidate_change():
+    """Обновляет поля формы при выборе другого города в выпадающем списке совпадений."""
+    cands = st.session_state.get("tr_geo_candidates") or []
+    idx = st.session_state.get("tr_geo_sel_idx", 0)
+    if 0 <= idx < len(cands):
+        _apply_geo_candidate(cands[idx])
+
+
 def _resolve_tz_offset(date_str, time_str, tz_name, fallback_offset=3.0):
     """Определяет точное историческое смещение от UTC (в часах) на дату/время через IANA zoneinfo."""
     if tz_name and tz_name != "Вручную (UTC±)":
@@ -2089,7 +2179,23 @@ def render_trader_transit_print_button(profile, transit_res):
     <meta charset="utf-8">
     <title>Транзиты Джйотиш — {safe_name}</title>
     <style>
-        @page {{ size: A4 portrait; margin: 12mm; }}
+        @page {{
+            size: A4 portrait;
+            margin: 12mm 12mm 16mm 12mm;
+            @bottom-left {{
+                content: "JAAC Center • Карта транзитов (Джйотиш / Лахири)";
+                font-family: Arial, sans-serif;
+                font-size: 8pt;
+                color: #64748b;
+            }}
+            @bottom-right {{
+                content: "Стр. " counter(page) " из " counter(pages);
+                font-family: Arial, sans-serif;
+                font-size: 8.5pt;
+                font-weight: bold;
+                color: #334155;
+            }}
+        }}
         body {{ font-family: Arial, sans-serif; color: #0f172a; background: #ffffff; font-size: 10.5pt; line-height: 1.35; }}
         h1 {{ font-size: 15pt; margin: 0 0 4px 0; color: #0f172a; }}
         h2 {{ font-size: 11.5pt; margin: 14px 0 6px 0; color: #0369a1; border-bottom: 1px solid #cbd5e1; padding-bottom: 3px; }}
@@ -2192,13 +2298,24 @@ def render_trader_transit_print_button(profile, transit_res):
 
 t1, t2, t3, t4 = st.tabs(["📊 ПРЯМОЙ ЭФИР", "📅 ПЛАНИРОВЩИК И СИНТЕЗ", "⚡ ГАНДАНТЫ", "👤 ТРАНЗИТЫ"])
 
+@st.cache_data(ttl=180, show_spinner=False)
+def _get_live_snapshot(y, m, d, hh, mm_bucket):
+    dt_u = datetime(y, m, d, hh, mm_bucket)
+    t_obj = ts.utc(y, m, d, hh, mm_bucket)
+    df_now = get_planet_data(t_obj)
+    lunar_now = get_lunar_full_data(t_obj)
+    next_nak_now = get_next_nakshatra_transition(dt_u)
+    stat_win_now = scan_stationarity_in_range(dt_u - timedelta(days=3), dt_u + timedelta(days=7))
+    rots_now = find_rotations(dt_u)
+    return df_now, lunar_now, next_nak_now, stat_win_now, rots_now
+
+
 with t1:
-    now_u = datetime.utcnow()
-    t_n = ts.utc(now_u.year, now_u.month, now_u.day, now_u.hour, now_u.minute)
-    df_n = get_planet_data(t_n)
-    l = get_lunar_full_data(t_n)
-    next_nak = get_next_nakshatra_transition(now_u)
-    live_stat_windows = scan_stationarity_in_range(now_u - timedelta(days=3), now_u + timedelta(days=7))
+    now_u = datetime.utcnow().replace(second=0, microsecond=0)
+    mm_bucket = (now_u.minute // 3) * 3
+    df_n, l, next_nak, live_stat_windows, rots_for_ai = _get_live_snapshot(
+        now_u.year, now_u.month, now_u.day, now_u.hour, mm_bucket
+    )
 
     st.subheader("🌙 Лунный Алтарь (Золотой сентимент)")
 
@@ -2283,7 +2400,6 @@ with t1:
 </div>"""
     st.markdown(sambandha_html.replace('\n', ''), unsafe_allow_html=True)
 
-    rots_for_ai = find_rotations(now_u)
     dyn_now_proxy = classify_rotation_dynamics(ak_now['Planet'], ak_now['Speed'], amk_now['Planet'], amk_now['Speed'])
     brief_now = build_xau_briefing_4steps(df_n, ak_now, amk_now, rel_now, is_parivartana_now, is_yuddha_now, dyn_now_proxy)
     b3 = brief_now['three_lines']
@@ -2721,7 +2837,23 @@ with t2:
                 const win = window.open('', '_blank');
                 win.document.write(`<html><head><title>XAUUSD Battle-Plan (Печать / PDF)</title>
                 <style>
-                    @page {{ size: A4 landscape; margin: 7mm; }}
+                    @page {{
+                        size: A4 landscape;
+                        margin: 7mm 7mm 12mm 7mm;
+                        @bottom-left {{
+                            content: "JAAC Center • XAUUSD Battle-Plan ({ds.strftime('%d.%m.%Y')} — {de.strftime('%d.%m.%Y')})";
+                            font-family: Arial, sans-serif;
+                            font-size: 8pt;
+                            color: #64748b;
+                        }}
+                        @bottom-right {{
+                            content: "Стр. " counter(page) " из " counter(pages);
+                            font-family: Arial, sans-serif;
+                            font-size: 8.5pt;
+                            font-weight: bold;
+                            color: #334155;
+                        }}
+                    }}
                     * {{ box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }}
                     body {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; padding: 4px; color: #0f172a; background: #ffffff; font-size: 10.5pt; line-height: 1.3; }}
                     h2 {{ color: #0f172a; font-size: 14.5pt; margin: 0 0 6px 0; border-bottom: 2px solid #0f172a; padding-bottom: 4px; text-transform: uppercase; }}
@@ -3017,77 +3149,134 @@ with t4:
             st.dataframe(natal_df, use_container_width=True, hide_index=True)
 
     with st.expander("⚙️ Управление профилями (добавить / удалить / бэкап JSON)", expanded=(len(profiles) == 0)):
-        p_name = st.text_input("Имя / Позывной", placeholder="Например: Макс, Юля или Евгений", key="tr_p_name")
-        c_d, c_t = st.columns(2)
-        with c_d:
-            p_bdate = st.date_input(
-                "Дата рождения",
-                value=pd.to_datetime("1985-04-16").date(),
-                min_value=pd.to_datetime("1940-01-01").date(),
-                max_value=pd.to_datetime("2035-12-31").date(),
-                key="tr_p_bdate"
-            )
-        with c_t:
-            p_btime = st.time_input(
-                "Время рождения",
-                value=pd.to_datetime("12:00").time(),
-                step=60,
-                key="tr_p_btime"
-            )
-        c_tz, c_city = st.columns([1.05, 0.95])
-        with c_tz:
-            p_tz_name = st.selectbox("Часовой пояс (исторический)", COMMON_TIMEZONES, index=0, key="tr_p_tz_name")
-        with c_city:
-            p_city = st.text_input("Город (метка)", placeholder="Москва", key="tr_p_city")
+        st.session_state.setdefault("tr_p_city", "")
+        st.session_state.setdefault("tr_p_lat", 55.7558)
+        st.session_state.setdefault("tr_p_lon", 37.6173)
+        st.session_state.setdefault("tr_p_tz_name", "Europe/Moscow")
+        st.session_state.setdefault("tr_geo_candidates", [])
+        st.session_state.setdefault("tr_geo_sel_idx", 0)
 
-        if p_tz_name == "Вручную (UTC±)":
-            p_tz = st.number_input("Смещение вручную (UTC)", value=3.0, step=0.5, min_value=-12.0, max_value=14.0, key="tr_p_tz")
-        else:
-            p_tz = _resolve_tz_offset(p_bdate.strftime("%Y-%m-%d"), p_btime.strftime("%H:%M"), p_tz_name, 3.0)
-            st.caption(f"⏱️ Авто-смещение на {p_bdate.strftime('%d.%m.%Y')}: **UTC{p_tz:+g}** ({p_tz_name})")
+        with st.form("tr_city_search_form", clear_on_submit=False):
+            cs_in, cs_btn = st.columns([2.2, 1.0])
+            with cs_in:
+                city_query = st.text_input(
+                    "🔍 Автопоиск города (координаты и IANA-таймзона)",
+                    placeholder="Введите город, например: Новоалександровск, Сочи, Берлин...",
+                    key="tr_city_search_q"
+                )
+            with cs_btn:
+                st.markdown("<div style='height:27px;'></div>", unsafe_allow_html=True)
+                do_city_search = st.form_submit_button("🔍 Найти город", use_container_width=True)
 
-        c_lat, c_lon = st.columns(2)
-        with c_lat:
-            p_lat = st.number_input("Широта (Lat)", value=55.7558, format="%.4f", key="tr_p_lat")
-        with c_lon:
-            p_lon = st.number_input("Долгота (Lon)", value=37.6173, format="%.4f", key="tr_p_lon")
-
-        b_add, b_del = st.columns(2)
-        with b_add:
-            if st.button("💾 Рассчитать и сохранить", use_container_width=True, key="tr_save_profile"):
-                if not p_name.strip():
-                    st.warning("Укажи имя профиля.")
+        if do_city_search:
+            if not city_query.strip():
+                st.warning("Введи название города для поиска.")
+            else:
+                geo_list, geo_err = geocode_city_open_meteo(city_query.strip())
+                if geo_list:
+                    st.session_state["tr_geo_candidates"] = geo_list if len(geo_list) > 1 else []
+                    st.session_state["tr_geo_sel_idx"] = 0
+                    _apply_geo_candidate(geo_list[0])
                 else:
-                    new_prof = calculate_jyotish_natal(
-                        name=p_name,
-                        birth_date_str=p_bdate.strftime("%Y-%m-%d"),
-                        birth_time_str=p_btime.strftime("%H:%M"),
-                        tz_offset=p_tz,
-                        lat=p_lat,
-                        lon_geo=p_lon,
-                        city_label=p_city,
-                        tz_name="" if p_tz_name == "Вручную (UTC±)" else p_tz_name
-                    )
-                    local_profiles = _load_json_list(PROFILES_DB_PATH)
-                    local_profiles = [p for p in local_profiles if p["name"].lower() != new_prof["name"].lower()]
-                    local_profiles.append(new_prof)
-                    _save_json_list(PROFILES_DB_PATH, local_profiles)
-                    st.success(f"Профиль «{new_prof['name']}» сохранён (UTC{new_prof['tz_offset']:+g}).")
-                    st.rerun()
-        with b_del:
-            if active_profile and st.button("🗑️ Удалить активный", use_container_width=True, key="tr_del_prof"):
-                if active_profile.get("from_secrets"):
-                    st.info("Этот профиль закреплён в Streamlit Secrets — удаляй его в настройках Secrets.")
-                else:
-                    removed_name = active_profile["name"]
-                    local_profiles = [p for p in _load_json_list(PROFILES_DB_PATH) if p["name"].lower() != removed_name.lower()]
-                    _save_json_list(PROFILES_DB_PATH, local_profiles)
-                    if st.session_state.get("tr_last_profile", {}).get("id") == active_profile["id"]:
-                        st.session_state.pop("tr_last_result", None)
-                        st.session_state.pop("tr_last_profile", None)
-                        st.session_state.pop("tr_last_params", None)
-                    st.warning(f"Профиль «{removed_name}» удалён.")
-                    st.rerun()
+                    st.session_state["tr_geo_candidates"] = []
+                    st.session_state["tr_geo_status"] = f"⚠️ {geo_err}"
+
+        geo_cands = st.session_state.get("tr_geo_candidates") or []
+        if len(geo_cands) > 1:
+            if st.session_state.get("tr_geo_sel_idx", 0) >= len(geo_cands):
+                st.session_state["tr_geo_sel_idx"] = 0
+            st.selectbox(
+                f"Найдено совпадений: {len(geo_cands)} — выберите нужный город:",
+                range(len(geo_cands)),
+                format_func=lambda i: geo_cands[i]["display"],
+                key="tr_geo_sel_idx",
+                on_change=_on_geo_candidate_change
+            )
+
+        if st.session_state.get("tr_geo_status"):
+            st.caption(st.session_state["tr_geo_status"])
+
+        tz_options = list(COMMON_TIMEZONES)
+        cur_tz = st.session_state.get("tr_p_tz_name", "Europe/Moscow")
+        if cur_tz and cur_tz not in tz_options:
+            tz_options.insert(0, cur_tz)
+
+        with st.form("tr_add_profile_form", clear_on_submit=False):
+            c_n, c_city = st.columns([1.05, 0.95])
+            with c_n:
+                p_name = st.text_input("Имя / Позывной", placeholder="Например: Макс, Юля или Евгений", key="tr_p_name")
+            with c_city:
+                p_city = st.text_input("Город (метка)", placeholder="Москва", key="tr_p_city")
+
+            c_d, c_t = st.columns(2)
+            with c_d:
+                p_bdate = st.date_input(
+                    "Дата рождения",
+                    value=pd.to_datetime("1985-04-16").date(),
+                    min_value=pd.to_datetime("1940-01-01").date(),
+                    max_value=pd.to_datetime("2035-12-31").date(),
+                    key="tr_p_bdate"
+                )
+            with c_t:
+                p_btime = st.time_input(
+                    "Время рождения",
+                    value=pd.to_datetime("12:00").time(),
+                    step=60,
+                    key="tr_p_btime"
+                )
+
+            c_tz, c_tz_m = st.columns([1.2, 0.8])
+            with c_tz:
+                p_tz_name = st.selectbox("Часовой пояс (исторический)", tz_options, key="tr_p_tz_name")
+            with c_tz_m:
+                p_tz_manual = st.number_input("UTC (только для «Вручную»)", value=3.0, step=0.5, min_value=-12.0, max_value=14.0, key="tr_p_tz")
+
+            c_lat, c_lon = st.columns(2)
+            with c_lat:
+                p_lat = st.number_input("Широта (Lat)", min_value=-90.0, max_value=90.0, step=0.01, format="%.4f", key="tr_p_lat")
+            with c_lon:
+                p_lon = st.number_input("Долгота (Lon)", min_value=-180.0, max_value=180.0, step=0.01, format="%.4f", key="tr_p_lon")
+
+            st.caption("⏱️ Для IANA-пояса (например, Europe/Moscow) исторический сдвиг UTC с учётом летнего времени рассчитается автоматически при сохранении.")
+            submitted_prof = st.form_submit_button("💾 Рассчитать и сохранить", use_container_width=True)
+
+        if submitted_prof:
+            if not p_name.strip():
+                st.warning("Укажи имя профиля.")
+            else:
+                p_tz = p_tz_manual if p_tz_name == "Вручную (UTC±)" else _resolve_tz_offset(
+                    p_bdate.strftime("%Y-%m-%d"), p_btime.strftime("%H:%M"), p_tz_name, p_tz_manual
+                )
+                new_prof = calculate_jyotish_natal(
+                    name=p_name,
+                    birth_date_str=p_bdate.strftime("%Y-%m-%d"),
+                    birth_time_str=p_btime.strftime("%H:%M"),
+                    tz_offset=p_tz,
+                    lat=p_lat,
+                    lon_geo=p_lon,
+                    city_label=p_city,
+                    tz_name="" if p_tz_name == "Вручную (UTC±)" else p_tz_name
+                )
+                local_profiles = _load_json_list(PROFILES_DB_PATH)
+                local_profiles = [p for p in local_profiles if p["name"].lower() != new_prof["name"].lower()]
+                local_profiles.append(new_prof)
+                _save_json_list(PROFILES_DB_PATH, local_profiles)
+                st.success(f"Профиль «{new_prof['name']}» сохранён (UTC{new_prof['tz_offset']:+g}).")
+                st.rerun()
+
+        if active_profile and st.button("🗑️ Удалить активный профиль", use_container_width=True, key="tr_del_prof"):
+            if active_profile.get("from_secrets"):
+                st.info("Этот профиль закреплён в Streamlit Secrets — удаляй его в настройках Secrets.")
+            else:
+                removed_name = active_profile["name"]
+                local_profiles = [p for p in _load_json_list(PROFILES_DB_PATH) if p["name"].lower() != removed_name.lower()]
+                _save_json_list(PROFILES_DB_PATH, local_profiles)
+                if st.session_state.get("tr_last_profile", {}).get("id") == active_profile["id"]:
+                    st.session_state.pop("tr_last_result", None)
+                    st.session_state.pop("tr_last_profile", None)
+                    st.session_state.pop("tr_last_params", None)
+                st.warning(f"Профиль «{removed_name}» удалён.")
+                st.rerun()
 
         st.markdown("---")
         st.caption("💾 Резервная копия локальных профилей и архива (JSON)")
